@@ -1,10 +1,8 @@
 /**
- * ระบบลงที่นั่ง งานนมัสการปิดทองหลวงพ่อนิล ๒๕๗๐
- * Google Apps Script ที่ผูกกับ Google Sheet (ส่วนขยาย > Apps Script)
+ * ระบบลงที่นั่ง งานนมัสการปิดทองหลวงพ่อนิล ๒๕๗๐ : ส่วนรับ-ส่งข้อมูลกับ Google Sheet
  *
- * ข้อควรระวัง: ฟังก์ชันที่ชื่อไม่ลงท้ายด้วย _ ถูกเรียกจากหน้าเว็บได้ทุกคน
- * ฟังก์ชันภายในจึงต้องลงท้ายด้วย _ เสมอ และเมนูต้องเรียก getUi() เป็นบรรทัดแรก
- * (getUi() จะ error เมื่อถูกเรียกจากหน้าเว็บ)
+ * วางไฟล์นี้ไฟล์เดียวใน Apps Script ของชีต (ส่วนขยาย > Apps Script) แล้ว Deploy เป็นเว็บแอป
+ * หน้าเว็บอยู่ที่ index.html บน GitHub Pages และเรียกมาที่ doPost ด้านล่าง
  */
 
 var EVENT = {
@@ -49,7 +47,7 @@ function menuSetup() {
   var ui = SpreadsheetApp.getUi();
   setupSheets_();
   if (!props_().getProperty('PIN') && !askPin_(ui)) return;
-  ui.alert('ติดตั้งเรียบร้อย ขั้นต่อไปคือทำให้ใช้งานได้จริง (Deploy) ตามคู่มือ');
+  ui.alert('ติดตั้งเรียบร้อย ขั้นต่อไปคือ Deploy เป็นเว็บแอป แล้วนำลิงก์ /exec ไปใส่ใน index.html ตามคู่มือ');
 }
 
 function menuChangePin() {
@@ -58,7 +56,7 @@ function menuChangePin() {
 }
 
 function askPin_(ui) {
-  var res = ui.prompt('ตั้ง PIN แอดมิน', 'ตัวเลขอย่างน้อย 6 หลัก', ui.ButtonSet.OK_CANCEL);
+  var res = ui.prompt('ตั้ง PIN แอดมิน', 'ตัวเลขอย่างน้อย 6 หลัก แนะนำ 8 หลักขึ้นไป', ui.ButtonSet.OK_CANCEL);
   if (res.getSelectedButton() !== ui.Button.OK) return false;
   var pin = res.getResponseText().trim();
   if (!/^\d{6,}$/.test(pin)) {
@@ -84,7 +82,6 @@ function setupSheets_() {
     });
     var seat = ss.insertSheet(SEAT_SHEET);
     seat.getRange(1, 1, rows.length + 1, 1).setNumberFormat('@'); // กันรหัส 500-1 กลายเป็นวันที่
-    seat.getRange(1, 9, rows.length + 1, 1).setNumberFormat('@');
     seat.getRange(1, 1, 1, SEAT_HEAD.length).setValues([SEAT_HEAD]);
     seat.getRange(2, 1, rows.length, SEAT_HEAD.length).setValues(rows);
     seat.getRange(2, 11, rows.length, 1).setNumberFormat('d/M/yyyy HH:mm');
@@ -130,44 +127,68 @@ function styleHead_(sheet, cols) {
   sheet.getRange(1, 1, 1, cols).setFontWeight('bold').setBackground('#6b0f1f').setFontColor('#ffffff');
 }
 
-/* ---------- หน้าเว็บ ---------- */
+/* ---------- รับคำสั่งจากหน้าเว็บ ---------- */
 
+/** เปิดลิงก์ /exec ในเบราว์เซอร์เพื่อตรวจว่า Deploy ถูกต้อง */
 function doGet() {
-  return HtmlService.createHtmlOutputFromFile('Index')
-    .setTitle('ระบบลงที่นั่ง')
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover');
+  return ContentService.createTextOutput('ระบบลงที่นั่งพร้อมใช้งาน นำลิงก์นี้ไปใส่ที่ API_URL ในไฟล์ index.html');
+}
+
+/** รับ JSON { action, token, pin, data } และตอบเป็น JSON เสมอ แม้เกิด error */
+function doPost(e) {
+  var res;
+  try {
+    var q = JSON.parse(e.postData.contents);
+    res = q.action === 'login' ? login_(q.pin) : api_(q.token, q.action, q.data);
+  } catch (err) {
+    res = fail_('ERROR', 'ระบบขัดข้อง: ' + err.message);
+  }
+  return ContentService.createTextOutput(JSON.stringify(res)).setMimeType(ContentService.MimeType.JSON);
 }
 
 /** เข้าสู่ระบบด้วย PIN คืน token ซึ่งใช้ได้จนกว่าจะเปลี่ยน PIN */
-function login(pin) {
-  var real = props_().getProperty('PIN');
-  if (!real) return fail_('SETUP', 'ยังไม่ได้ติดตั้งระบบ: เปิด Google Sheet แล้วเลือกเมนู ระบบที่นั่ง > ติดตั้งระบบ');
-  var cache = CacheService.getScriptCache();
-  var tries = Number(cache.get('loginFails') || 0);
-  if (tries >= 15) return fail_('LOCKED', 'ใส่ PIN ผิดหลายครั้ง กรุณารอ 10 นาทีแล้วลองใหม่');
-  if (String(pin) !== real) {
-    cache.put('loginFails', String(tries + 1), 600);
+function login_(pin) {
+  var p = props_().getProperties();
+  if (!p.PIN) return fail_('SETUP', 'ยังไม่ได้ติดตั้งระบบ: เปิด Google Sheet แล้วเลือกเมนู ระบบที่นั่ง > ติดตั้งระบบ');
+  // ลิงก์ API เป็นสาธารณะ จึงตรวจ PIN ทีละคำขอ ไม่ให้ยิงเดาพร้อมกันหลายคำขอเพื่อหลบการนับ
+  var bad = withLock_(function () {
+    var cache = CacheService.getScriptCache();
+    var tries = Number(cache.get('loginFails') || 0);
+    if (tries >= 10) return fail_('LOCKED', 'ใส่ PIN ผิดหลายครั้ง กรุณารอ 15 นาทีแล้วลองใหม่');
+    if (String(pin) === p.PIN) {
+      cache.remove('loginFails');
+      return null;
+    }
+    cache.put('loginFails', String(tries + 1), 900);
     return fail_('PIN', 'PIN ไม่ถูกต้อง');
-  }
-  return { ok: true, token: token_(), state: readState_() };
+  });
+  return bad || { ok: true, token: token_(p), state: readState_() };
 }
 
-/** จุดเดียวที่หน้าเว็บใช้อ่าน/เขียนข้อมูล ทุกคำสั่งต้องมี token */
-function api(token, action, data) {
-  if (!props_().getProperty('PIN') || token !== token_()) return fail_('AUTH', 'กรุณาเข้าสู่ระบบใหม่');
+/** คำสั่งอื่นทั้งหมดต้องมี token */
+function api_(token, action, data) {
+  // อ่านค่าครั้งเดียวต่อคำสั่ง: บัญชี Gmail มีโควตา 50,000 ครั้งต่อวัน และทุกเครื่องเรียกทุก 20 วินาที
+  var p = props_().getProperties();
+  if (!p.PIN || token !== token_(p)) return fail_('AUTH', 'กรุณาเข้าสู่ระบบใหม่');
   if (action === 'state') return { ok: true, state: readState_() };
 
   var handlers = { save: save_, edit: edit_, release: release_ };
   if (!handlers.hasOwnProperty(action)) return fail_('BAD', 'ไม่รู้จักคำสั่งนี้');
 
-  // ล็อกให้บันทึกทีละคน กันแอดมินสองคนลงที่นั่งเดียวกัน
-  var lock = LockService.getScriptLock();
-  if (!lock.tryLock(20000)) return fail_('BUSY', 'ระบบกำลังบันทึกรายการอื่น กรุณาลองอีกครั้ง');
-  try {
+  return withLock_(function () {
     var res = handlers[action](data || {});
     SpreadsheetApp.flush();
     res.state = readState_();
     return res;
+  });
+}
+
+/** ทำทีละคำขอ กันแอดมินสองคนลงที่นั่งเดียวกัน */
+function withLock_(fn) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return fail_('BUSY', 'ระบบกำลังบันทึกรายการอื่น กรุณาลองอีกครั้ง');
+  try {
+    return fn();
   } finally {
     lock.releaseLock();
   }
@@ -196,6 +217,10 @@ function save_(d) {
   var taken = ids.filter(function (id) { return isTaken_(seats.rows[index[id]]); });
   if (taken.length) return fail_('TAKEN', 'มีคนลงที่นั่งนี้ไปแล้ว: ' + describe_(taken));
 
+  // เตรียมแถวให้พอก่อนเริ่มเขียน จะได้ไม่หยุดกลางทางหลังลงที่นั่งไปแล้ว
+  var line = books.rows.length + 2;
+  if (line > books.sheet.getMaxRows()) books.sheet.insertRowsAfter(line - 1, 200);
+
   var id = nextId_(books.rows, seats.rows);
   var now = new Date();
   ids.forEach(function (sid) {
@@ -207,7 +232,7 @@ function save_(d) {
   row[B.seats] = describe_(ids); row[B.count] = ids.length; row[B.amount] = amount_(ids);
   row[B.note] = text_(note); row[B.admin] = text_(admin); row[B.status] = ACTIVE;
   row[B.edited] = ''; row[B.req] = text_(req);
-  books.sheet.getRange(books.rows.length + 2, 1, 1, row.length).setValues([row]);
+  books.sheet.getRange(line, 1, 1, row.length).setValues([row]);
   return { ok: true, id: id };
 }
 
@@ -303,9 +328,8 @@ function findBooking_(id) {
 function props_() { return PropertiesService.getScriptProperties(); }
 function fail_(code, message) { return { ok: false, code: code, message: message }; }
 
-function token_() {
-  return Utilities.base64EncodeWebSafe(
-    Utilities.computeHmacSha256Signature(props_().getProperty('PIN'), props_().getProperty('SECRET')));
+function token_(p) {
+  return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(p.PIN, p.SECRET));
 }
 
 function isTaken_(row) {

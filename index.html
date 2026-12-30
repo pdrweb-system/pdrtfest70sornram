@@ -4,11 +4,16 @@
 <meta charset="utf-8">
 <title>ระบบลงที่นั่ง</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<script>
+// ลิงก์เว็บแอปของ Apps Script ที่ลงท้ายด้วย /exec (วิธีสร้างอยู่ใน README.md)
+const API_URL = '';
+</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap">
 <style>
 :root{color-scheme:light;--maroon:#6b0f1f;--gold:#f2c14e;--ink:#231317;--soft:#6a5a5e;--line:#d9d0d2;--bg:#fff;--sold:#e4dfe0;
   --z500:#8a1226;--z300:#d01f4c;--z200:#1f55cf;--z100:#0b7a48;--z:var(--z500);
-  --safe:env(safe-area-inset-bottom,0px)}
+  --safe:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
 [data-z="500"]{--z:var(--z500)}[data-z="300"]{--z:var(--z300)}[data-z="200"]{--z:var(--z200)}[data-z="100"]{--z:var(--z100)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -28,17 +33,17 @@ input,textarea{display:block;width:100%;min-height:48px;margin-top:4px;padding:1
 .err{color:#b3141f;font-weight:600;margin-bottom:12px}
 .err:empty{display:none}
 
-header{background:var(--maroon);color:#fff;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px;border-bottom:3px solid var(--gold);display:flex;align-items:center;gap:12px}
+header{background:var(--maroon);color:#fff;padding:calc(10px + env(safe-area-inset-top,0px)) calc(16px + var(--sr)) 10px calc(16px + var(--sl));border-bottom:3px solid var(--gold);display:flex;align-items:center;gap:12px}
 header div{flex:1}
 header h1{font-size:18px;line-height:1.3;color:#ffe3a0}
 header p{font-size:14px;line-height:1.35}
 header button{min-height:44px;padding:0 12px;border:1px solid #ffffff66;border-radius:10px;font-size:14px}
 
-#login{max-width:420px;margin:0 auto;padding:36px 20px}
-#login h2{font-size:26px;margin-bottom:18px}
+#login,#setup{max-width:420px;margin:0 auto;padding:36px 20px}
+#login h2,#setup h2{font-size:26px;margin-bottom:18px}
 #login .btn{width:100%}
 
-main{max-width:1100px;margin:0 auto;padding:0 12px calc(170px + var(--safe))}
+main{max-width:1100px;margin:0 auto;padding:0 calc(12px + var(--sr)) calc(170px + var(--safe)) calc(12px + var(--sl))}
 .top{position:sticky;top:0;z-index:5;background:var(--bg);margin:0 -12px;padding:10px 12px 8px;border-bottom:1px solid var(--line)}
 .zones{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .zones button{min-height:52px;border-radius:10px;border:2px solid var(--z);color:var(--z);font-weight:700;font-size:18px;line-height:1.15}
@@ -71,7 +76,7 @@ main{max-width:1100px;margin:0 auto;padding:0 12px calc(170px + var(--safe))}
 @media(min-width:760px){.pair{display:grid;grid-template-columns:1fr 1fr;gap:44px}}
 
 .dock{position:fixed;inset:auto 0 0;z-index:10;background:#fff;box-shadow:0 -2px 14px #0002;padding-bottom:var(--safe)}
-.cart{display:flex;align-items:center;gap:10px;padding:10px 12px;max-width:1100px;margin:auto;border-bottom:1px solid var(--line)}
+.cart{display:flex;align-items:center;gap:10px;padding:10px calc(12px + var(--sr)) 10px calc(12px + var(--sl));max-width:1100px;margin:auto;border-bottom:1px solid var(--line)}
 .cart p{flex:1;font-size:14px;line-height:1.35}
 .cart b{display:block;font-size:18px}
 .cart span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -115,7 +120,12 @@ dialog h2{font-size:22px;line-height:1.25;margin-bottom:10px}
   <div><h1 id="title">ระบบลงที่นั่ง</h1><p id="who">สำหรับแอดมิน</p></div>
   <button id="logout" hidden>ออก</button>
 </header>
-<div id="off" role="status" hidden>เชื่อมต่อไม่ได้ ข้อมูลอาจไม่ล่าสุด</div>
+<div id="off" role="status" hidden></div>
+
+<section id="setup" hidden>
+  <h2>ยังไม่ได้เชื่อมต่อ Google Sheet</h2>
+  <p>ใส่ลิงก์เว็บแอปของ Apps Script ที่ลงท้ายด้วย /exec ตรง API_URL ด้านบนของไฟล์ index.html ดูขั้นตอนได้ใน<a href="https://github.com/pdrweb-system/pdrtfest70sornram#readme">คู่มือติดตั้ง</a></p>
+</section>
 
 <form id="login" hidden>
   <h2>เข้าสู่ระบบแอดมิน</h2>
@@ -186,6 +196,7 @@ const store = {
   get(k) { try { return localStorage.getItem('seat.' + k) || ''; } catch (e) { return ''; } },
   set(k, v) { try { localStorage.setItem('seat.' + k, v); } catch (e) {} }
 };
+const banner = t => { $('off').textContent = t; $('off').hidden = !t; };
 const baht = n => n.toLocaleString('en-US') + ' บาท';
 
 let token = store.get('token'), admin = store.get('admin');
@@ -196,21 +207,21 @@ let pending = null;            // คำขอบันทึกล่าสุ�
 let changes = 0, busy = false; // changes กันผลอ่านเก่ามาทับผลบันทึกใหม่
 let openId = null, drop = new Set();
 
-/* ---------- ติดต่อเซิร์ฟเวอร์ ---------- */
-function run(fn, ...args) {
-  return new Promise((ok, bad) => {
-    const t = setTimeout(() => bad(new Error('timeout')), 45000);
-    google.script.run
-      .withSuccessHandler(r => { clearTimeout(t); r ? ok(r) : bad(new Error('empty')); })
-      .withFailureHandler(e => { clearTimeout(t); bad(e); })[fn](...args);
-  });
+/* ---------- ติดต่อ Apps Script ---------- */
+// ห้ามเพิ่ม header เอง: เบราว์เซอร์จะส่ง OPTIONS มาก่อน ซึ่ง Apps Script ไม่รองรับ แล้วจะเรียกไม่ได้เลย
+async function call(body) {
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 45000);
+  try {
+    const r = await fetch(API_URL, { method: 'POST', credentials: 'omit', signal: stop.signal, body: JSON.stringify(body) });
+    return await r.json();
+  } finally { clearTimeout(t); }
 }
 async function send(action, data) {
   busy = true; changes++;
   try {
-    const r = await run('api', token, action, { ...data, admin });
+    const r = await call({ action, token, data: { ...data, admin } });
     changes++;
-    $('off').hidden = true;
+    banner(r.code === 'ERROR' ? r.message : '');
     if (r.code === 'AUTH') { showLogin(r.message); return r; }
     if (r.state) apply(r.state);
     return r;
@@ -225,15 +236,14 @@ async function poll() {
   polling = true;
   const at = changes;
   try {
-    const r = await run('api', token, 'state');
+    const r = await call({ action: 'state', token });
     if (at === changes) {
-      $('off').hidden = true;
+      banner(r.code === 'ERROR' ? r.message : '');
       if (r.code === 'AUTH') showLogin(r.message);
       else if (r.ok) apply(r.state);
     }
   } catch (e) {
-    $('off').hidden = false;
-    if (!state) showLogin('เชื่อมต่อระบบไม่ได้ กรุณาลองใหม่');
+    banner(state ? 'เชื่อมต่อไม่ได้ ข้อมูลอาจไม่ล่าสุด' : 'เชื่อมต่อไม่ได้ กำลังลองใหม่…');
   } finally { polling = false; }
 }
 setInterval(poll, 20000);
@@ -270,6 +280,7 @@ function apply(s) {
 
 /* ---------- เข้าสู่ระบบ ---------- */
 function showLogin(msg = '') {
+  changes++; // ทิ้งผลอ่านที่ยังค้างอยู่ ไม่อย่างนั้นผังจะเด้งกลับมาหลังออกจากระบบ
   token = ''; store.set('token', ''); state = null; picked.clear(); pending = null; start = 0;
   $('form').close(); $('info').close();
   $('app').hidden = $('dock').hidden = $('logout').hidden = true;
@@ -283,13 +294,13 @@ $('login').onsubmit = async e => {
   const b = $('login').querySelector('.btn');
   b.disabled = true; b.textContent = 'กำลังตรวจสอบ…'; $('loginErr').textContent = '';
   try {
-    const r = await run('login', $('pin').value.trim());
+    const r = await call({ action: 'login', pin: $('pin').value.trim() });
     if (r.ok) {
       admin = $('admin').value.trim(); token = r.token;
       store.set('admin', admin); store.set('token', token);
       apply(r.state);
     } else $('loginErr').textContent = r.message;
-  } catch (err) { $('loginErr').textContent = 'เชื่อมต่อระบบไม่ได้ กรุณาลองใหม่'; }
+  } catch (err) { $('loginErr').textContent = 'เชื่อมต่อระบบไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่ ถ้าเพิ่งติดตั้ง ให้ตรวจว่าตอน Deploy เลือกให้ทุกคน (Anyone) เข้าถึงได้'; }
   b.disabled = false; b.textContent = 'เข้าสู่ระบบ';
 };
 $('logout').onclick = () => showLogin();
@@ -454,7 +465,7 @@ $('bookForm').onsubmit = async e => {
   $('formSave').disabled = $('formBack').disabled = false; $('formSave').textContent = 'บันทึก';
   if (r.code === 'AUTH') return;
   if (!r.ok) {
-    if (r.code !== 'NET') pending = null;
+    if (r.code !== 'NET' && r.code !== 'ERROR') pending = null; // ยังไม่รู้ผล ต้องส่งซ้ำด้วยคำขอเดิม
     if ($('form').open) $('formErr').textContent = r.message;
     return;
   }
@@ -522,7 +533,7 @@ async function copy(text) {
   let ok = false;
   try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
     const t = el('textarea', { value: text, readOnly: true });
-    $('infoBody').append(t); t.select();
+    $('infoBody').append(t); t.focus(); t.select(); t.setSelectionRange(0, text.length);
     try { ok = document.execCommand('copy'); } catch (e2) {}
     if (ok) t.remove(); else t.rows = 9;
   }
@@ -575,7 +586,9 @@ function toast(t) {
 }
 for (const d of document.querySelectorAll('dialog')) d.addEventListener('close', () => { if (d.contains($('toast'))) document.body.append($('toast')); });
 
-token ? poll() : showLogin();
+if (!API_URL.endsWith('/exec')) { token = ''; $('setup').hidden = false; }
+else if (token) { $('who').textContent = 'กำลังโหลดข้อมูล…'; poll(); }
+else showLogin();
 }
 </script>
 </body>
