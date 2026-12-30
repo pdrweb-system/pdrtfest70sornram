@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>ที่นั่งว่าง คณะลิเก ศรราม น้ำเพชร</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="ดูที่นั่งว่างล่าสุด งานนมัสการปิดทองหลวงพ่อนิล ประจำปี ๒๕๗๐ วัดปรีดาราม (ยายส้ม)">
+<script>
+// ต้องเป็นลิงก์ /exec เดียวกับใน index.html
+const API_URL = 'https://script.google.com/macros/s/AKfycbxa8bkhnc-2au6KwlUu4Z5O2DvIy2GheeS6ALI35ZKw8hjU8V-CgBTqcce3aKPuCqy5pw/exec';
+</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@500;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--night:#35253f;--deep:#241829;--maroon:#6b0f1f;--gold:#f2c14e;--cream:#ffe3a0;--z:#8a1226}
+[data-z="500"]{--z:#8a1226;--edge:#e0b040}[data-z="300"]{--z:#d01f4c;--edge:#e23a63}[data-z="200"]{--z:#1f55cf;--edge:#3f74ea}[data-z="100"]{--z:#0b7a48;--edge:#17a566}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;min-height:100dvh;background:var(--deep);color:#fff;font:500 16px/1.45 Anuphan,"Noto Sans Thai",Thonburi,sans-serif;font-variant-numeric:tabular-nums;-webkit-tap-highlight-color:transparent}
+h1,h2,p{margin:0}
+button{font:inherit;color:inherit;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#map{display:block;width:100%;height:auto;background:var(--night)}
+#map .x{fill:#2c1d36;fill-opacity:.86}
+#map .c{stroke:#ff8d9b;stroke-width:3;stroke-opacity:.75}
+#map .hit{fill:transparent}
+#map text{fill:#fff;font-weight:700;text-anchor:middle}
+#map:not(.ready) .seats{opacity:0}
+.bar{display:flex;flex-wrap:wrap;gap:4px 22px;align-items:center;justify-content:center;padding:8px 14px;background:var(--maroon);border-block:2px solid var(--gold)}
+.bar b{color:var(--cream);font-size:18px}
+.key{display:inline-flex;align-items:center;gap:6px}
+.key i{width:20px;height:20px;border-radius:4px;background:#fff;border:2px solid var(--gold)}
+.key .no{background:linear-gradient(45deg,#0000 45%,#ff8d9b 45% 55%,#0000 55%),linear-gradient(-45deg,#0000 45%,#ff8d9b 45% 55%,#0000 55%),#2c1d36;border-color:#8f7a9c}
+#when.bad{background:var(--cream);color:#231317;padding:2px 10px;border-radius:6px;font-weight:600}
+a{color:var(--cream)}
+main{padding:14px 12px calc(28px + env(safe-area-inset-bottom,0px))}
+.zones{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;position:sticky;top:0;z-index:2;background:var(--deep);padding:8px 0}
+.zones button{border-radius:9px;overflow:hidden;background:#fff;color:#231317;border:2px solid var(--edge);line-height:1.3}
+.zones span{display:block;background:var(--z);color:#fff;font-weight:700;font-size:17px;padding:5px 0}
+.zones small{display:block;font-size:14px;font-weight:600;padding:5px 0}
+.zones [aria-pressed=true]{outline:3px solid var(--gold);outline-offset:1px}
+h2{font-size:16px;font-weight:600;margin:16px 0 6px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;list-style:none;margin:0;padding:0}
+.grid li{height:42px;display:grid;place-items:center;border-radius:7px;background:#fff;color:#17101b;border:2px solid var(--edge);font-weight:700;font-size:17px}
+.grid .no{background:linear-gradient(to top right,#0000 48%,#ff8d9b88 48% 52%,#0000 52%),#2c1d36;border-color:#54405f;color:#a996b4;font-weight:500}
+/* จอใหญ่: เห็นเลขที่นั่งบนโปสเตอร์ชัดแล้ว ไม่ต้องมีผังย่อย และย่อให้เห็นครบในจอเดียว */
+@media(min-width:1000px){main{display:none}#map{width:min(100%,calc((100dvh - 50px)*16/9));margin:auto}body{display:flex;flex-direction:column;justify-content:center}}
+</style>
+</head>
+<body>
+<h1 class="sr">ที่นั่งว่าง คณะลิเก ศรราม น้ำเพชร งานนมัสการปิดทองหลวงพ่อนิล ประจำปี ๒๕๗๐ วัดปรีดาราม (ยายส้ม)</h1>
+<svg id="map" viewBox="0 0 2000 1125" role="img" aria-label="ผังที่นั่ง กำลังโหลด"><image href="poster.webp" width="2000" height="1125"/><g id="marks" class="seats"></g><g id="left" class="seats"></g><g id="hits"></g></svg>
+<div class="bar">
+  <b id="sum">กำลังโหลดที่นั่งว่าง…</b>
+  <span class="key"><i></i>ว่าง</span><span class="key"><i class="no"></i>ไม่ว่าง</span>
+  <span id="when" role="status"></span>
+  <span>จองที่นั่ง โทร <a href="tel:0819959535">081-995-9535</a></span>
+</div>
+<main id="phone" hidden><div class="zones" id="zones"></div><div id="rows"></div></main>
+<script>
+{
+// พิกัดวัดจาก poster.webp (2000 x 1125): x ของที่นั่งแรกฝั่งซ้าย/ขวา, y แถวแรก, ระยะห่าง, ขนาดช่อง
+const ZONES = [
+  { id: '500', rows: 2, perRow: 25, left: 13, x: [130, 1033], y: 422, dx: 64.6, w: 62, h: 34 },
+  { id: '300', rows: 4, perRow: 50, left: 25, x: [123, 1033], y: 523, dx: 33.86, w: 31, h: 34 },
+  { id: '200', rows: 4, perRow: 50, left: 25, x: [123, 1033], y: 705, dx: 33.86, w: 31, h: 34 },
+  { id: '100', rows: 4, perRow: 50, left: 25, x: [123, 1033], y: 887, dx: 33.86, w: 31, h: 34 }
+];
+const DY = 41.7, EVERY = 15000;
+const $ = id => document.getElementById(id);
+const svg = (tag, at, text) => {
+  const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const k in at) n.setAttribute(k, at[k]);
+  if (text != null) n.textContent = text;
+  return n;
+};
+const html = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+const total = z => z.rows * z.perRow;
+const box = (z, n) => {
+  const row = Math.floor((n - 1) / z.perRow), col = (n - 1) % z.perRow, right = col >= z.left;
+  return { x: z.x[+right] + (right ? col - z.left : col) * z.dx, y: z.y + row * DY };
+};
+let taken = null, zone = ZONES[0], at = 0, fails = 0, timer = 0, loading = false;
+
+for (const z of ZONES) {
+  const h = $('hits').appendChild(svg('rect', { class: 'hit', x: 0, y: z.y - 8, width: 2000, height: z.rows * DY + 6 }));
+  h.onclick = () => { zone = z; paint(); if ($('phone').offsetHeight) $('phone').scrollIntoView({ behavior: 'smooth' }); };
+}
+
+function paint() {
+  if (!taken) return;
+  const marks = [], badges = [], tabs = [];
+  let all = 0;
+  for (const z of ZONES) {
+    let free = total(z);
+    for (let n = 1; n <= total(z); n++) {
+      if (!taken.has(z.id + '-' + n)) continue;
+      free--;
+      const { x, y } = box(z, n);
+      marks.push(svg('rect', { class: 'x', 'data-id': z.id + '-' + n, x, y, width: z.w, height: z.h, rx: 5 }),
+        svg('path', { class: 'c', d: `M${x + 5} ${y + 6}L${x + z.w - 5} ${y + z.h - 6}M${x + z.w - 5} ${y + 6}L${x + 5} ${y + z.h - 6}` }));
+    }
+    all += free;
+    const mid = z.y + (z.rows * DY - 8) / 2;
+    badges.push(svg('text', { x: 1943, y: mid - 8, 'font-size': 26 }, 'ว่าง'), svg('text', { x: 1943, y: mid + 38, 'font-size': 48, 'data-z': z.id }, free));
+    const b = html('button', { onclick: () => { zone = z; paint(); } }, html('span', {}, z.id + ' บาท'), html('small', {}, free ? 'ว่าง ' + free : 'เต็มแล้ว'));
+    b.dataset.z = z.id; b.setAttribute('aria-pressed', z === zone);
+    tabs.push(b);
+  }
+  $('marks').replaceChildren(...marks); $('left').replaceChildren(...badges);
+  $('map').classList.add('ready');
+  $('map').setAttribute('aria-label', `ผังที่นั่ง ว่าง ${all} จาก 650 ที่นั่ง`);
+  $('sum').textContent = all ? `ว่าง ${all} ที่นั่ง` : 'ที่นั่งเต็มแล้ว';
+  $('phone').hidden = false;
+  const had = document.activeElement?.dataset.z;
+  $('zones').replaceChildren(...tabs);
+  if (had) $('zones').querySelector(`[data-z="${had}"]`)?.focus();
+  $('rows').dataset.z = zone.id;
+  $('rows').replaceChildren(...Array.from({ length: zone.rows * 2 }, (_, i) => {
+    const r = i >> 1, right = i % 2, a = r * zone.perRow + (right ? zone.left : 0) + 1, b = right ? (r + 1) * zone.perRow : a + zone.left - 1;
+    return html('section', {}, html('h2', {}, `แถว ${r + 1} ${right ? 'ฝั่งขวา' : 'ฝั่งซ้าย'} เลข ${a}–${b}`),
+      html('ul', { className: 'grid' }, ...Array.from({ length: b - a + 1 }, (_, k) => {
+        const no = taken.has(zone.id + '-' + (a + k));
+        const li = html('li', { className: no ? 'no' : '' }, String(a + k));
+        if (no) li.append(html('span', { className: 'sr' }, ' ไม่ว่าง'));
+        return li;
+      })));
+  }));
+}
+
+// ห้ามเพิ่ม header เอง เหตุผลเดียวกับ call() ใน index.html
+async function load() {
+  clearTimeout(timer);
+  if (loading || document.hidden) return;
+  loading = true;
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 30000);
+  try {
+    const r = await (await fetch(API_URL, { method: 'POST', credentials: 'omit', signal: stop.signal, body: '{"action":"seats"}' })).json();
+    if (!r.ok) throw new Error(r.code);
+    const next = new Set(r.taken);
+    const same = taken && next.size === taken.size && r.taken.every(id => taken.has(id));
+    taken = next; at = Date.now(); fails = 0;
+    if (!same) paint();
+  } catch (e) { fails++; }
+  clearTimeout(t); loading = false;
+  const time = at && new Date(at).toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  $('when').className = fails ? 'bad' : '';
+  $('when').textContent = !fails ? 'อัปเดต ' + time + ' น.' : at ? 'เชื่อมต่อไม่ได้ ข้อมูลเมื่อ ' + time + ' น.' : 'ยังโหลดข้อมูลไม่ได้ กำลังลองใหม่';
+  // สุ่มเวลาเล็กน้อยไม่ให้ทุกเครื่องเรียกพร้อมกัน และเว้นนานขึ้นเมื่อระบบมีปัญหา เพื่อไม่ให้แย่งแอดมินใช้งาน
+  timer = setTimeout(load, EVERY * Math.min(2 ** fails, 8) * (0.9 + Math.random() * 0.2));
+}
+document.addEventListener('visibilitychange', load);
+load();
+}
+</script>
+</body>
+</html>

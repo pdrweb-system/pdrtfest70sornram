@@ -54,6 +54,22 @@ assert.equal(call('save', { req: 'r3', name: 'ข', seats: ['200-45'] }).id, 'B0
 assert.equal(call('save', { req: 'r4', name: 'ข', seats: ['200-201'] }).code, 'BAD');
 assert.equal(call('save', { req: 'r4', name: 'ข', seats: [] }).code, 'BAD');
 assert.equal(call('save', { req: 'r4', name: ' ', seats: ['200-1'] }).code, 'BAD');
+// หน้าลูกค้า: ไม่ต้องมีรหัสผ่าน เห็นแค่เลขที่นั่ง อัปเดตทันทีหลังบันทึก และไม่ใช้โควตา Properties
+c.mockPropCalls = 0;
+const pub = () => post({ action: 'seats' });
+assert.deepEqual(pub(), { ok: true, taken: ['500-1', '300-45', '300-46', '200-45'] });
+assert.equal(c.mockPropCalls, 0);
+r = call('save', { req: 'p1', name: 'ชื่อลับ', phone: '0899999999', seats: ['100-9'] });
+assert.deepEqual(pub().taken, ['500-1', '300-45', '300-46', '200-45', '100-9']);
+assert.doesNotMatch(JSON.stringify(pub()), /ชื่อลับ|0899999999|B000/);
+call('release', { id: r.id, seats: ['100-9'] });
+assert.equal(pub().taken.includes('100-9'), false);
+delete c.mockSheets['ยกเลิกแล้ว'];
+{ // ชีตมีปัญหา: คนนอกต้องไม่เห็นรายละเอียด
+  const s = c.mockSheets['ที่นั่ง']; delete c.mockSheets['ที่นั่ง']; c.CacheService.getScriptCache().remove('publicSeats');
+  assert.deepEqual(pub(), { ok: false, code: 'ERROR', message: 'ระบบขัดข้องชั่วคราว' });
+  c.mockSheets['ที่นั่ง'] = s;
+}
 // แก้ไข
 call('edit', { id: 'B0001', name: 'สมชาย', phone: '0999', note: 'n' });
 assert.equal(books[1][2], 'สมชาย');

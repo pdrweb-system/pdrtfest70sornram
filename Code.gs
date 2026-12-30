@@ -2,11 +2,11 @@
  * ระบบลงที่นั่ง งานนมัสการปิดทองหลวงพ่อนิล ๒๕๗๐ : ส่วนรับ-ส่งข้อมูลกับ Google Sheet
  *
  * วางไฟล์นี้ไฟล์เดียวใน Apps Script ของชีต (ส่วนขยาย > Apps Script) แล้ว Deploy เป็นเว็บแอป
- * หน้าเว็บอยู่ที่ index.html บน GitHub Pages และเรียกมาที่ doPost ด้านล่าง
+ * หน้าเว็บอยู่ที่ index.html (แอดมิน) และ seats.html (ลูกค้าดูที่นั่งว่าง) บน GitHub Pages และเรียกมาที่ doPost ด้านล่าง
  */
 
 // เพิ่มเลขทุกครั้งที่แก้ไฟล์นี้ เปิดลิงก์ /exec จะเห็นเลขนี้ ใช้ตรวจว่า Deploy ตัวใหม่แล้วจริง
-var VERSION = 3;
+var VERSION = 4;
 
 var EVENT = {
   title: 'งานนมัสการปิดทองหลวงพ่อนิล ประจำปี ๒๕๗๐',
@@ -165,7 +165,8 @@ function doPost(e) {
   var res;
   try {
     var q = JSON.parse(e.postData.contents);
-    res = q.action === 'login' ? login_(q.pin) : api_(q.token, q.action, q.data);
+    if (q.action === 'seats') res = publicSeats_();
+    else res = q.action === 'login' ? login_(q.pin) : api_(q.token, q.action, q.data);
   } catch (err) {
     res = fail_('ERROR', 'ระบบขัดข้อง: ' + err.message);
   }
@@ -173,6 +174,27 @@ function doPost(e) {
 }
 
 /** เข้าสู่ระบบด้วยรหัสผ่าน (ส่งมาในชื่อ pin) คืน token ซึ่งใช้ได้จนกว่าจะเปลี่ยนรหัส */
+/**
+ * คำสั่งเดียวที่ไม่ต้องใช้รหัสผ่าน สำหรับหน้า seats.html ที่ลูกค้าเปิดดู
+ * ส่งแค่รหัสที่นั่งที่ไม่ว่าง ห้ามเพิ่มชื่อ เบอร์โทร เลขที่จอง หรือยอดเงิน
+ * จำผลไว้ 10 วินาที คนดูพร้อมกันหลายคนจึงไม่ต้องอ่านชีตทุกครั้ง และไม่อ่าน Properties เพราะมีโควตาต่อวัน
+ */
+function publicSeats_() {
+  var cache = CacheService.getScriptCache();
+  var text = cache.get('publicSeats');
+  if (!text) {
+    try {
+      text = JSON.stringify(table_(SEAT_SHEET).rows.filter(function (r) {
+        return r[S.id] && isTaken_(r);
+      }).map(function (r) { return String(r[S.id]); }));
+    } catch (err) {
+      return fail_('ERROR', 'ระบบขัดข้องชั่วคราว'); // ไม่บอกรายละเอียดของชีตกับคนนอก
+    }
+    cache.put('publicSeats', text, 10);
+  }
+  return { ok: true, taken: JSON.parse(text) };
+}
+
 function login_(pin) {
   var p = props_().getProperties();
   if (!p.PIN) return fail_('SETUP', 'ยังไม่ได้ติดตั้งระบบ: เปิด Google Sheet แล้วเลือกเมนู ระบบที่นั่ง > ติดตั้งระบบ');
@@ -204,6 +226,7 @@ function api_(token, action, data) {
   return withLock_(function () {
     var res = handlers[action](data || {});
     SpreadsheetApp.flush();
+    CacheService.getScriptCache().remove('publicSeats'); // ให้หน้าลูกค้าเห็นผลทันที
     res.state = readState_();
     return res;
   });
