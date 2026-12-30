@@ -9,6 +9,10 @@ assert.equal(api('seats.html'), api('index.html')); // สองหน้าต�
 const rules = Object.fromEntries(read('_redirects').split('\n').filter(l => l[0] === '/').map(l => l.split(' ')));
 assert.equal(rules['/seat'], '/seats');
 for (const to of Object.values(rules)) assert(to === '/:splat' || fs.existsSync(path.join(root, (to === '/' ? 'index' : to) + '.html')), 'ไม่มีหน้า ' + to);
+// ไฟล์ของหน้าเว็บต้องขึ้น Cloudflare ครบ และไฟล์อื่น (โดยเฉพาะ .git) ต้องไม่ขึ้น
+const listed = read('.assetsignore').split('\n').filter(l => l && l[0] !== '#');
+assert.equal(listed.shift(), '*');
+assert.deepEqual(listed.map(l => l.slice(1)).sort(), fs.readdirSync(root).filter(f => /\.(html|webp|png|jpe?g|svg|ico|css|js)$/.test(f)).sort());
 
 const gas = vm.createContext({ console });
 for (const f of ['dev/gas-mock.js', 'Code.gs']) vm.runInContext(read(f), gas);

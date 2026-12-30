@@ -12,6 +12,7 @@
 
 - แอดมิน: https://pdrtfest70sornram.watpreedaramws67.workers.dev
 - ลูกค้าดูที่นั่งว่าง: https://pdrtfest70sornram.watpreedaramws67.workers.dev/seats ถ้าพิมพ์ `/seat` ไฟล์ [`_redirects`](_redirects) จะพามาหน้านี้ให้
+- `wrangler.jsonc`, `_redirects` และ `.assetsignore` ใช้กับ Cloudflare เท่านั้น ถ้าเพิ่มหน้าหรือรูปใหม่ ให้เพิ่มชื่อไฟล์ใน `.assetsignore` ด้วย ไม่อย่างนั้นจะไม่ขึ้น Cloudflare
 
 ## ติดตั้ง (ทำครั้งเดียว บนคอมพิวเตอร์)
 
