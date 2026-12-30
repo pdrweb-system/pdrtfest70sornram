@@ -3,197 +3,326 @@
 <head>
 <meta charset="utf-8">
 <title>ระบบลงที่นั่ง</title>
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#6b0f1f">
 <script>
 // ลิงก์เว็บแอปของ Apps Script ที่ลงท้ายด้วย /exec (วิธีสร้างอยู่ใน README.md)
 const API_URL = 'https://script.google.com/macros/s/AKfycbxa8bkhnc-2au6KwlUu4Z5O2DvIy2GheeS6ALI35ZKw8hjU8V-CgBTqcce3aKPuCqy5pw/exec';
 </script>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap">
 <style>
-:root{color-scheme:light;--maroon:#6b0f1f;--gold:#f2c14e;--ink:#231317;--soft:#6a5a5e;--line:#d9d0d2;--bg:#fff;--sold:#e4dfe0;
+:root{color-scheme:light;--maroon:#6b0f1f;--gold:#f2c14e;--cream:#ffe3a0;--ink:#231317;--soft:#65565a;--line:#e3dbdd;--edge:#8c7e82;--tint:#f7f2f3;
+  --sold:#e4dfe0;--sold-ink:#54484b;--danger:#b3141f;--danger-line:#dfa5aa;--ok:#0b6b3f;
   --z500:#8a1226;--z300:#d01f4c;--z200:#1f55cf;--z100:#0b7a48;--z:var(--z500);
-  --safe:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
+  --tick:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+  --cross:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2365565a' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E");
+  --safe:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);
+  --off:0px;--top:0px;--dock:0px} /* ความสูงของแถบที่ลอยอยู่ สคริปต์วัดให้ */
 [data-z="500"]{--z:var(--z500)}[data-z="300"]{--z:var(--z300)}[data-z="200"]{--z:var(--z200)}[data-z="100"]{--z:var(--z100)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Anuphan,"Noto Sans Thai",Thonburi,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+html{scroll-padding:calc(var(--off) + var(--top) + 8px) 0 calc(var(--dock) + 8px);scrollbar-gutter:stable}
+html:has(dialog[open]){overflow:hidden}
+body{margin:0;background:#fff;color:var(--ink);font:1rem/1.5 Anuphan,"Noto Sans Thai",Thonburi,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,p{margin:0}
+.i{width:1.25em;height:1.25em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.25em}
 button,input,textarea{font:inherit;color:inherit}
-button{cursor:pointer;touch-action:manipulation;border:0;background:none;padding:0}
+button,.btn,.tile{cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+button{border:0;background:none;padding:0}
 button:disabled{opacity:.55;cursor:default}
-:focus-visible{outline:3px solid #f2a900;outline-offset:2px}
-h1,h2,h3,p{margin:0}
-.btn{min-height:48px;padding:0 18px;border-radius:10px;font-weight:600;border:1.5px solid var(--line);background:#fff}
+button:active:not(:disabled),.btn:active,.tile:active{filter:brightness(.92)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 16px;border-radius:12px;font-weight:600;border:1.5px solid #c9bdc0;background:#fff}
 .btn.main{background:var(--maroon);border-color:var(--maroon);color:#fff}
-.btn.danger{color:#b3141f;border-color:#dfa5aa}
-.btn.stop{background:#b3141f;border-color:#b3141f;color:#fff}
-.row{display:flex;gap:10px}.row>.btn{flex:1}
-label{display:block;font-weight:600;margin-bottom:14px}
-label small{font-weight:400;color:var(--soft)}
-input,textarea{display:block;width:100%;min-height:48px;margin-top:4px;padding:10px 12px;font-size:16px;font-weight:400;border:1.5px solid #a99da0;border-radius:10px;background:#fff}
-.err{color:#b3141f;font-weight:600;margin-bottom:12px}
-.err:empty{display:none}
-input.sr{position:absolute;width:1px;height:1px;min-height:0;margin:0;padding:0;border:0;opacity:0}
+.btn.danger{color:var(--danger);border-color:var(--danger-line)}
+.btn.stop{background:var(--danger);border-color:var(--danger);color:#fff}
+.wide{width:100%;margin-top:10px}
+label{font-weight:600}
+label small{font-size:.875rem;font-weight:400;color:var(--soft)}
+input,textarea{display:block;width:100%;min-height:48px;padding:10px 12px;font-size:1rem;font-weight:400;border:1.5px solid var(--edge);border-radius:12px;background:#fff}
+input[type=search]{-webkit-appearance:none;appearance:none}
+::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;width:44px;height:44px;margin:-12px -12px -12px 0;background:var(--cross) center/20px no-repeat;cursor:pointer}
+::placeholder{color:#75686b;opacity:1}
+:is(input,textarea):focus-visible{outline-width:2px;outline-color:var(--maroon);outline-offset:0;border-color:var(--maroon)}
+[aria-invalid=true]{border-color:var(--danger)}
+.err{color:var(--danger);font-weight:600}
+.err:empty,.tip:empty{display:none}
+.tip,.dim{color:var(--soft)}
+.tip{font-size:.875rem}
+.sr{position:absolute;width:1px;height:1px;min-height:0;margin:0;padding:0;border:0;opacity:0}
 
-header{background:var(--maroon);color:#fff;padding:calc(10px + env(safe-area-inset-top,0px)) calc(16px + var(--sr)) 10px calc(16px + var(--sl));border-bottom:3px solid var(--gold);display:flex;align-items:center;gap:12px}
+header{background:var(--maroon);color:#fff;padding:calc(6px + env(safe-area-inset-top,0px)) calc(8px + var(--sr)) 6px calc(16px + var(--sl));border-bottom:3px solid var(--gold);display:flex;align-items:center;gap:8px}
 header div{flex:1}
-header h1{font-size:18px;line-height:1.3;color:#ffe3a0}
-header p{font-size:14px;line-height:1.35}
-header button{min-height:44px;padding:0 12px;border:1px solid #ffffff66;border-radius:10px;font-size:14px}
+header h1,header p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header h1{font-size:1.0625rem;line-height:1.4;color:var(--cream)}
+header p{font-size:.875rem;line-height:1.4}
+header button{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 10px;border-radius:12px;font-size:.9375rem;font-weight:500}
+header :focus-visible{outline-color:#fff;outline-offset:-3px}
+#off{position:sticky;top:0;z-index:6;background:var(--cream);padding:8px 16px;font-size:.9375rem;font-weight:500;line-height:1.4;text-align:center;text-wrap:balance}
 
-#login,#setup{max-width:420px;margin:0 auto;padding:36px 20px}
-#login h2,#setup h2{font-size:26px;margin-bottom:18px}
-#login .btn{width:100%}
+#login,#setup,#load{max-width:420px;margin:0 auto;padding:32px 20px}
+#login h2,#setup h2{font-size:1.625rem;line-height:1.3;margin-bottom:18px}
+.pw{position:relative;margin:4px 0 12px}
+.pw input{padding-right:88px}
+.pw button{position:absolute;inset:2px 2px 2px auto;width:80px;min-height:44px;border-radius:10px;font-weight:600;color:var(--maroon)}
+#login .err{margin-bottom:12px}
+#load{padding-top:80px;text-align:center;color:var(--soft)}
+#load .i{width:32px;height:32px;margin-bottom:10px;color:var(--maroon)}
 
-main{max-width:1100px;margin:0 auto;padding:0 calc(12px + var(--sr)) calc(170px + var(--safe)) calc(12px + var(--sl))}
-.top{position:sticky;top:0;z-index:5;background:var(--bg);margin:0 -12px;padding:10px 12px 8px;border-bottom:1px solid var(--line)}
-.zones{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-.zones button{min-height:52px;border-radius:10px;border:2px solid var(--z);color:var(--z);font-weight:700;font-size:18px;line-height:1.15}
-.zones small{display:block;font-size:13px;font-weight:500}
+#app{max-width:1100px;margin:0 auto;padding:0 calc(16px + var(--sr)) calc(var(--dock) + 24px) calc(16px + var(--sl))}
+.top{position:sticky;top:var(--off);z-index:5;display:grid;gap:8px;background:#fff;margin:0 -16px;padding:8px 16px 0;border-bottom:1px solid var(--line)}
+.zones{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.zones button{min-height:52px;border-radius:12px;border:2px solid var(--z);color:var(--z);font-weight:700;font-size:1.1875rem;line-height:1.15}
+.zones small{display:block;font-size:.8125rem;font-weight:500;line-height:1.3}
 .zones [aria-pressed=true]{background:var(--z);color:#fff}
-.mode{display:grid;grid-template-columns:1fr 1fr;margin-top:8px;border-radius:10px;background:#eee8e9;padding:3px}
-.mode button{min-height:44px;border-radius:8px;font-weight:600;color:var(--soft)}
+.mode{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:3px;border-radius:12px;background:#efe8ea}
+.mode button{min-height:44px;border-radius:9px;font-weight:600;color:var(--soft)}
 .mode [aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 3px #0003}
-.range{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:8px;align-items:center}
-.range input{margin:0;min-height:44px}
-.range .btn{min-height:44px;background:var(--z);border-color:var(--z);color:#fff}
-.range p{grid-column:1/-1;font-size:14px;color:var(--soft)}
-.range p.on{color:var(--z);font-weight:600}
-.mini{display:grid;gap:2px;margin-top:8px;cursor:pointer}
+.rows{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
+.rows button{min-height:46px;border-bottom:3px solid transparent;font-size:.9375rem;font-weight:600;line-height:1.25}
+.rows small{display:block;font-size:.8125rem;font-weight:400;color:var(--soft)}
+.rows [aria-current=true]{border-color:var(--z);color:var(--z)}
+.type{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;padding-bottom:8px}
+.type label{border:1.5px solid var(--edge);border-radius:12px;padding:4px 10px 2px;font-size:.8125rem;font-weight:500;line-height:1.3;color:var(--soft);cursor:text}
+.type label:focus-within{outline:2px solid var(--maroon);border-color:var(--maroon)}
+.type input{min-height:26px;padding:0;border:0;border-radius:0;outline:0;font-size:1.125rem;font-weight:600;color:var(--ink)}
+.type ::placeholder{font-size:.875rem;font-weight:400}
+.type .btn{background:var(--z);border-color:var(--z);color:#fff}
+.type .err{grid-column:1/-1;line-height:1.35}
+
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:10px;font-size:.875rem;color:var(--soft)}
+.legend i{display:inline-block;width:18px;height:18px;margin-right:6px;border:1.5px solid var(--z);border-radius:5px;vertical-align:-4px}
+.legend i.sold{border-color:#c6bdbf}
+.block{margin-top:12px}
+.block h2{display:flex;justify-content:space-between;margin-bottom:6px;font-size:.9375rem;font-weight:600}
+.block span{font-weight:400;color:var(--soft)}
+.seats{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.seat{min-height:46px;padding:2px 3px;border:1.5px solid var(--z);border-radius:10px;font-size:1.125rem;font-weight:700;line-height:1.1;overflow:hidden}
+.seat small{display:block;font-size:.8125rem;font-weight:400;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sold{background:var(--sold)}
+.seat.sold{border-color:var(--sold);color:var(--sold-ink);font-weight:500}
+.sel{background:var(--z) var(--tick) no-repeat right 4px top 4px/13px;color:#fff}
+.legend .sel{background-position:center}
+.seat.start{background:#fff3cf;box-shadow:0 0 0 3px var(--gold)}
+
+.dock{position:fixed;inset:auto 0 0;z-index:10;background:#fff;box-shadow:0 -2px 14px #0002;padding:0 var(--sr) var(--safe) var(--sl)}
+.cart{display:flex;align-items:center;gap:8px;min-height:65px;padding:8px 16px;border-bottom:1px solid var(--line)}
+.cart p{flex:1;font-size:.875rem;line-height:1.4}
+.cart b{display:block;font-size:1.125rem;line-height:1.35}
+.cart span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cart.idle b{font-size:1rem;font-weight:500;color:var(--soft)}
+.cart .main{padding-right:10px;gap:2px}
+nav{display:grid;grid-template-columns:repeat(3,1fr)}
+nav button{display:grid;justify-items:center;align-content:center;gap:2px;min-height:56px;border-top:3px solid transparent;font-size:.875rem;font-weight:600;line-height:1.3;color:var(--soft)}
+nav .i{width:22px;height:22px}
+nav [aria-current=page]{color:var(--maroon);border-color:var(--maroon)}
+
+.search{position:sticky;top:var(--off);z-index:4;margin:0 -16px;padding:12px 16px 8px;background:#fff;border-bottom:1px solid var(--line)}
+.search label{display:block;position:relative}
+.search .i{position:absolute;left:14px;top:14px;color:var(--soft)}
+.search input{padding-left:44px}
+.filters{display:flex;gap:8px;margin-top:8px}
+.filters button{flex:1;min-height:44px;padding:0 10px;border:1.5px solid #c9bdc0;border-radius:12px;font-size:.9375rem;font-weight:600}
+.filters [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+#listSum{padding:10px 0 2px;font-size:.9375rem}
+.item{display:grid;grid-template-columns:1fr 20px;align-items:center;gap:6px;width:100%;padding:12px 0;border-bottom:1px solid var(--line);text-align:left;scroll-margin-top:130px}
+.item span{display:block;font-size:.9375rem}
+.item .line{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.item .line :last-child{flex:none}
+.item b{font-size:1.0625rem;overflow-wrap:anywhere}
+.item b+span{font-size:1rem;font-weight:600}
+.item .dim{font-size:.875rem}
+.item>.i{color:var(--edge)}
+.item .tag{font-size:.875rem;font-weight:500;color:var(--soft)}
+.item .ok{color:var(--ok)}.item .bad{color:var(--danger)}
+.empty{padding:36px 10px;text-align:center;color:var(--soft)}
+.empty .btn{margin-top:14px;color:var(--ink)}
+
+.total{padding:18px 0 6px}
+.total b{display:block;font-size:2.5rem;line-height:1.15}
+.stage{margin-top:12px;padding:6px;border-radius:10px;background:var(--maroon);color:var(--cream);text-align:center;font-weight:600}
+.sumz{display:block;width:100%;padding:14px 0;border-bottom:1px solid var(--line);text-align:left}
+.sumz span{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:.9375rem}
+.sumz .line{font-size:1.125rem;font-weight:600}
+.sumz b{color:var(--z)}
+.go{align-items:center!important;gap:2px!important;flex:none;color:var(--soft)}
+.mini{display:grid;gap:2px;margin-top:6px}
 .mini div{display:flex;gap:1px}
 .mini i{flex:1;height:8px;border:1px solid var(--z);border-radius:1px}
 .mini i.sold{background:#8d8285;border-color:#8d8285}
-.mini i.sel{background:var(--z)}
 .mini i.aisle{flex:2;border:0}
+#logout{margin-top:32px;color:var(--soft)}
 
-.block{margin-top:16px;scroll-margin-top:260px}
-.block h3{font-size:15px;font-weight:600;margin-bottom:6px}
-.block h3 span{color:var(--soft);font-weight:400}
-.seats{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
-.seat{height:48px;border:2px solid var(--z);border-radius:9px;font-size:18px;font-weight:700;line-height:1.1;background:#fff;overflow:hidden;padding:0 3px;scroll-margin:270px 0 180px}
-.seat small{display:block;font-size:13px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.seat.sold{background:var(--sold);border-color:var(--sold);color:#574b4e;font-weight:500}
-.seat.sel{background:var(--z);color:#fff}
-.seat.start{outline:3px solid var(--gold);outline-offset:1px}
-@media(min-width:760px){.pair{display:grid;grid-template-columns:1fr 1fr;gap:44px}}
+dialog{border:0;padding:0;color:inherit;width:100%;max-width:560px;max-height:92vh;max-height:92dvh;margin:auto auto 0;border-radius:20px 20px 0 0;overflow:auto;overscroll-behavior:contain;scroll-padding:64px 0 88px} /* เว้นที่ของหัวและปุ่มบันทึกที่ตรึงอยู่ */
+dialog::backdrop{background:#231317a6}
+#bookForm{padding:0 16px}
+#infoBody{padding:0 16px calc(16px + var(--safe))}
+.head{position:sticky;top:0;z-index:1;display:flex;align-items:center;margin:0 -16px 6px;padding:8px;background:#fff}
+.head h2{flex:1;padding:0 8px;font-size:1.3125rem;line-height:1.35;overflow-wrap:anywhere}
+.head h2 .i{margin-right:6px;padding:3px;border-radius:50%;background:var(--ok);color:#fff;stroke-width:3.5}
+.x{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px 0 8px;border-radius:12px;font-weight:600;color:var(--soft);white-space:nowrap}
+.pick{margin-bottom:14px;padding:10px 14px;border-radius:12px;background:var(--tint)}
+.pick b{display:block;font-size:1.1875rem;line-height:1.4}
+.f{margin-bottom:14px}
+.f input,.f textarea,.f .btn{margin-top:4px}
+.f .err,.f .tip{margin-top:6px}
+.f .btn{width:100%}
+.slip b{font-weight:600}
+.slip .btn{border-style:dashed;border-color:var(--edge)}
+.slip .btn:focus-within,.tile:focus-within{outline:3px solid var(--ink);outline-offset:2px}
+.slip .row{display:flex;align-items:center;gap:12px;margin-top:4px}
+.slip img{width:64px;height:64px;object-fit:cover;border:1px solid var(--line);border-radius:10px}
+.slip .row .btn{flex:1;margin:0;border-style:solid}
+.foot{position:sticky;bottom:0;margin:0 -16px;padding:10px 16px calc(12px + var(--safe));background:#fff;border-top:1px solid var(--line)}
+.foot .err{margin-bottom:8px;line-height:1.4}
+.foot .btn{width:100%}
+.tiles{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin:14px 0 4px}
+.tile{display:grid;justify-items:center;align-content:center;gap:4px;width:100%;min-height:66px;padding:6px 4px;border:1.5px solid var(--line);border-radius:12px;font-size:.9375rem;font-weight:600;line-height:1.3;color:var(--ink);text-align:center;text-decoration:none}
+.tile .i{width:22px;height:22px;color:var(--maroon)}
+.between{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.between .btn{flex:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}
+.chips button{min-height:44px;min-width:64px;padding:0 10px;border:1.5px solid var(--z);border-radius:10px;font-weight:600;color:var(--z)}
+.chips [aria-pressed=true]{background:var(--danger);border-color:var(--danger);color:#fff}
+.big{display:block;max-width:100%;max-height:72vh;margin:auto;border-radius:10px}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(var(--dock) + 12px);z-index:20;display:flex;align-items:center;gap:8px;max-width:460px;min-height:48px;margin:auto;padding:10px 16px;border-radius:12px;background:var(--ink);color:#fff;font-weight:500;line-height:1.4;pointer-events:none}
+#toast span{flex:1}
+#toast button{min-height:44px;margin:-8px -8px -8px 0;padding:0 12px;border-radius:10px;font-weight:700;color:var(--cream);white-space:nowrap;pointer-events:auto}
+#toast :focus-visible{outline-color:var(--cream);outline-offset:-3px}
+dialog #toast{top:calc(12px + env(safe-area-inset-top,0px));bottom:auto}
 
-.dock{position:fixed;inset:auto 0 0;z-index:10;background:#fff;box-shadow:0 -2px 14px #0002;padding-bottom:var(--safe)}
-.cart{display:flex;align-items:center;gap:10px;padding:10px calc(12px + var(--sr)) 10px calc(12px + var(--sl));max-width:1100px;margin:auto;border-bottom:1px solid var(--line)}
-.cart p{flex:1;font-size:14px;line-height:1.35}
-.cart b{display:block;font-size:18px}
-.cart span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-nav{display:grid;grid-template-columns:repeat(3,1fr);max-width:1100px;margin:auto}
-nav button{min-height:54px;font-weight:600;color:var(--soft);border-top:3px solid transparent}
-nav [aria-pressed=true]{color:var(--maroon);border-color:var(--maroon)}
-
-.search{position:sticky;top:0;background:#fff;padding:12px 0;z-index:4}
-.search input{margin:0}
-.item{display:block;width:100%;text-align:left;padding:12px 2px;border-bottom:1px solid var(--line)}
-.item b{font-size:17px}
-.item span{display:block;font-size:15px}
-.item .r{float:right;font-weight:600}
-.dim{color:var(--soft)}
-.empty{padding:40px 10px;text-align:center;color:var(--soft)}
-
-.total{padding:18px 0 6px}
-.total b{display:block;font-size:40px;line-height:1.1}
-.stage{background:var(--maroon);color:#ffe3a0;text-align:center;font-weight:600;border-radius:8px;padding:6px;margin-top:12px}
-.sumz{display:block;width:100%;text-align:left;padding:14px 0;border-bottom:1px solid var(--line)}
-.sumz>b{color:var(--z);font-size:18px}
-.sumz .r{float:right;font-weight:600}
-
-dialog{border:0;padding:0;color:inherit;width:100%;max-width:560px;max-height:92dvh;margin:auto auto 0;border-radius:18px 18px 0 0;overflow:auto;overscroll-behavior:contain}
-dialog::backdrop{background:#23131799}
-dialog>*{padding:20px 16px calc(16px + var(--safe))}
-dialog h2{font-size:22px;line-height:1.25;margin-bottom:10px}
-@media(min-width:760px){dialog{margin:auto;border-radius:18px}}
-.pick{background:#f6f1f2;border-radius:10px;padding:10px 12px;margin-bottom:14px}
-.pick b{font-size:20px;display:block}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px}
-.chips button{min-height:44px;min-width:64px;padding:0 10px;border:2px solid var(--z);color:var(--z);border-radius:9px;font-weight:600}
-.chips [aria-pressed=true]{background:#b3141f;border-color:#b3141f;color:#fff}
-.gap{margin-top:10px}
-.slip{margin-bottom:14px}
-.slip>b{font-weight:600}.slip small{color:var(--soft)}
-.slip .btn{display:grid;place-items:center;margin:4px 0 0;cursor:pointer}
-.slip .btn:focus-within{outline:3px solid #f2a900;outline-offset:2px}
-.slip .row{align-items:center;margin-top:4px}
-.slip img{width:64px;height:64px;object-fit:cover;border:1px solid var(--line);border-radius:8px}
-.big{display:block;max-width:100%;max-height:68dvh;margin:auto;border-radius:8px}
-#toast{position:fixed;left:16px;right:16px;bottom:calc(150px + var(--safe));z-index:20;margin:auto;max-width:460px;background:#231317;color:#fff;border-radius:10px;padding:12px 14px;font-weight:500;pointer-events:none}
-#off{background:#ffe3a0;padding:6px 16px;font-size:14px;text-align:center}
+@media(min-width:760px){
+  .top{grid-template-columns:1fr 1fr;gap:8px 16px}
+  .rows,.type{grid-column:1/-1}
+  .pair{display:grid;grid-template-columns:1fr 1fr;gap:44px}
+  dialog{margin:auto;border-radius:20px}
+}
+/* จอกว้างหรือแนวนอน: รวมแถบล่างเป็นแถวเดียว */
+@media(min-width:760px),(min-width:560px) and (max-height:480px){
+  header,.dock{padding-left:max(var(--pad) + var(--sl),(100vw - 1100px)/2 + var(--pad));padding-right:max(var(--pad) + var(--sr),(100vw - 1100px)/2 + var(--pad))}
+  header{--pad:16px}
+  .dock{--pad:0px;display:flex;justify-content:flex-end}
+  .cart{flex:1;border:0}
+  nav{flex:none;width:320px}
+}
+/* จอเตี้ย (แนวนอน แบ่งจอ): ไม่ตรึงแถบบน ยกเว้นตอนกำลังพิมพ์เลขอยู่ในแถบนั้น */
+@media(max-height:480px){
+  html{scroll-padding-top:8px}
+  :is(.top,.search):not(:has(input:focus)){position:static}
+}
+@media(prefers-reduced-motion:no-preference){
+  .seat,.btn,.tile{transition:transform .1s}
+  .seat:active,.btn:active,.tile:active{transform:scale(.97)}
+  dialog[open]{animation:up .2s ease-out}
+  dialog[open]::backdrop,#toast{animation:fade .2s ease-out}
+  .spin .i{animation:spin 1s linear infinite}
+}
+@keyframes up{from{transform:translateY(32px);opacity:.4}}
+@keyframes fade{from{opacity:0}}
+@keyframes spin{to{transform:rotate(1turn)}}
 </style>
 </head>
 <body>
+<svg hidden><!-- ไอคอนจาก Lucide, Copyright (c) Lucide Icons and Contributors, ISC License https://lucide.dev/license -->
+<symbol id="i-seat" viewBox="0 0 24 24"><path d="M19 9V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v3"/><path d="M3 16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0z"/><path d="M5 18v2"/><path d="M19 18v2"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></symbol>
+<symbol id="i-sum" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+<symbol id="i-wait" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"/></symbol>
+<symbol id="i-slip" viewBox="0 0 24 24"><path d="M13 16H8"/><path d="M14 8H8"/><path d="M16 12H8"/><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol>
+<symbol id="i-image" viewBox="0 0 24 24"><path d="M16 5h6"/><path d="M19 2v6"/><path d="M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/><circle cx="9" cy="9" r="2"/></symbol>
+<symbol id="i-out" viewBox="0 0 24 24"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></symbol>
+</svg>
 <header>
   <div><h1 id="title">ระบบลงที่นั่ง</h1><p id="who">สำหรับแอดมิน</p></div>
-  <button id="logout" hidden>ออก</button>
+  <button id="refresh" hidden><svg class="i" aria-hidden="true"><use href="#i-refresh"/></svg>รีเฟรช</button>
 </header>
 <div id="off" role="status" hidden></div>
 
+<main>
 <section id="setup" hidden>
   <h2>ยังไม่ได้เชื่อมต่อ Google Sheet</h2>
   <p>ใส่ลิงก์เว็บแอปของ Apps Script ที่ลงท้ายด้วย /exec ตรง API_URL ด้านบนของไฟล์ index.html ดูขั้นตอนได้ใน<a href="https://github.com/pdrweb-system/pdrtfest70sornram#readme">คู่มือติดตั้ง</a></p>
 </section>
+<section id="load" class="spin" hidden><svg class="i" aria-hidden="true"><use href="#i-wait"/></svg><p role="status">กำลังโหลดผังที่นั่ง…</p></section>
 
 <form id="login" hidden>
   <h2>เข้าสู่ระบบแอดมิน</h2>
-  <label>รหัสผ่าน<input id="password" type="password" autocomplete="current-password" required></label>
+  <label for="password">รหัสผ่าน</label>
+  <div class="pw"><input id="password" type="password" autocomplete="current-password" required aria-describedby="loginErr"><button type="button" id="peek"><span>แสดง</span><span class="sr">รหัสผ่าน</span></button></div>
   <p class="err" id="loginErr" role="alert"></p>
-  <button class="btn main">เข้าสู่ระบบ</button>
+  <button class="btn main wide">เข้าสู่ระบบ</button>
 </form>
 
-<main id="app" hidden>
-  <section id="v-map">
+<div id="app" hidden>
+  <section id="v-map" aria-label="ผังที่นั่ง">
     <div class="top" id="top">
-      <div class="zones" id="zones"></div>
-      <div class="mode">
-        <button id="m-one" aria-pressed="true">ทีละที่นั่ง</button>
-        <button id="m-range" aria-pressed="false">เลือกเป็นช่วง</button>
-      </div>
-      <form class="range" id="range" hidden>
-        <input id="from" inputmode="numeric" placeholder="จากเลข" aria-label="จากเลขที่นั่ง" autocomplete="off">
-        <input id="to" inputmode="numeric" placeholder="ถึงเลข" aria-label="ถึงเลขที่นั่ง" autocomplete="off">
+      <div class="zones" id="zones" role="group" aria-label="โซน"></div>
+      <div class="mode" id="mode" role="group" aria-label="วิธีเลือกที่นั่ง"><button data-m="one">ทีละที่นั่ง</button><button data-m="range">เป็นช่วง</button><button data-m="type">พิมพ์เลข</button></div>
+      <div class="rows" id="rows" role="group" aria-label="ไปที่แถว"></div>
+      <form class="type" id="type" novalidate hidden>
+        <label>จากเลข<input id="from" inputmode="numeric" autocomplete="off" enterkeyhint="next" aria-describedby="typeErr"></label>
+        <label>ถึงเลข<input id="to" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="ไม่ใส่ก็ได้" aria-describedby="typeErr"></label>
         <button class="btn">เลือก</button>
-        <p id="hint" role="status"></p>
+        <p class="err" id="typeErr" role="alert"></p>
       </form>
-      <div class="mini" id="mini" aria-hidden="true"></div>
     </div>
+    <p class="legend"><span><i></i>ว่าง</span><span><i class="sel"></i>เลือกอยู่</span><span><i class="sold"></i>ขายแล้ว แตะดูชื่อได้</span></p>
     <div id="blocks"></div>
   </section>
-  <section id="v-list" hidden>
-    <div class="search"><input id="q" type="search" placeholder="ค้นหาชื่อ เบอร์โทร หรือเลขที่นั่ง" aria-label="ค้นหารายการจอง" autocomplete="off"></div>
+  <section id="v-list" aria-label="รายการจอง" hidden>
+    <div class="search">
+      <label><svg class="i" aria-hidden="true"><use href="#i-search"/></svg><input id="q" type="search" placeholder="ชื่อ เบอร์โทร หรือเลขที่นั่ง" aria-label="ค้นหารายการจอง" autocomplete="off" enterkeyhint="search"></label>
+      <div class="filters" id="filters" role="group" aria-label="กรองรายการ" hidden><button data-f="all"></button><button data-f="bare"></button></div>
+    </div>
+    <p class="dim" id="listSum" role="status"></p>
     <div id="list"></div>
   </section>
-  <section id="v-sum" hidden></section>
+  <section id="v-sum" aria-label="สรุป" hidden>
+    <div id="sum"></div>
+    <button class="btn wide" id="logout"><svg class="i" aria-hidden="true"><use href="#i-out"/></svg>ออกจากระบบ</button>
+  </section>
+</div>
 </main>
 
 <div class="dock" id="dock" hidden>
-  <div class="cart" id="cart" hidden>
-    <p><b id="cartSum"></b><span id="cartSeats"></span></p>
-    <button class="btn" id="clear">ล้าง</button>
-    <button class="btn main" id="next">ลงชื่อ</button>
+  <div class="cart" id="cart">
+    <p role="status" aria-atomic="true"><b id="cartSum"></b><span id="cartSeats"></span></p>
+    <button class="btn" id="clear"></button>
+    <button class="btn main" id="next">ลงชื่อ<svg class="i" aria-hidden="true"><use href="#i-next"/></svg></button>
   </div>
-  <nav id="nav">
-    <button data-v="map">ผังที่นั่ง</button><button data-v="list">รายการจอง</button><button data-v="sum">สรุป</button>
+  <nav id="nav" aria-label="เมนูหลัก">
+    <button data-v="map"><svg class="i" aria-hidden="true"><use href="#i-seat"/></svg>ผังที่นั่ง</button>
+    <button data-v="list"><svg class="i" aria-hidden="true"><use href="#i-list"/></svg>รายการจอง</button>
+    <button data-v="sum"><svg class="i" aria-hidden="true"><use href="#i-sum"/></svg>สรุป</button>
   </nav>
 </div>
 
-<dialog id="form"><form id="bookForm">
-  <h2 id="formTitle">ลงชื่อผู้จอง</h2>
+<dialog id="form" aria-labelledby="formTitle"><form id="bookForm" novalidate>
+  <div class="head"><button type="button" class="x" id="formBack"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg>กลับ</button><h2 id="formTitle">ลงชื่อผู้จอง</h2></div>
   <div class="pick" id="formPick"></div>
-  <label>ชื่อผู้จอง<input id="name" maxlength="100" autocomplete="off"></label>
-  <label>เบอร์โทร <small>(ไม่บังคับ)</small><input id="phone" type="tel" maxlength="30" autocomplete="off"></label>
-  <label>หมายเหตุ <small>(ไม่บังคับ เช่น เวลาโอน ชื่อบัญชีที่โอน)</small><textarea id="note" rows="2" maxlength="300"></textarea></label>
-  <div class="slip" id="slipBox" hidden>
-    <b>สลิปโอนเงิน</b> <small id="slipNote"></small>
-    <label class="btn" id="slipPick">เลือกรูปสลิป<input class="sr" id="slipFile" type="file" accept="image/*"></label>
+  <div class="f"><label for="name">ชื่อผู้จอง</label><input id="name" maxlength="100" autocomplete="off" enterkeyhint="next" aria-required="true" aria-describedby="nameErr" autofocus><p class="err" id="nameErr" role="alert"></p></div>
+  <div class="f"><label for="phone">เบอร์โทร <small>(ไม่บังคับ)</small></label><input id="phone" type="tel" maxlength="30" autocomplete="off" aria-describedby="phoneTip"><p class="tip" id="phoneTip" role="status"></p></div>
+  <div class="f slip" id="slipBox" hidden>
+    <b>สลิปโอนเงิน</b> <small class="dim" id="slipNote"></small>
+    <label class="btn" id="slipPick"><svg class="i" aria-hidden="true"><use href="#i-image"/></svg>เลือกรูปสลิป<input class="sr" id="slipFile" type="file" accept="image/*"></label>
     <div class="row" id="slipHas" hidden><img id="slipImg" alt="สลิปที่เลือก"><button type="button" class="btn" id="slipDel">เอารูปออก</button></div>
+    <p class="err" id="slipErr" role="alert"></p>
   </div>
-  <p class="err" id="formErr" role="alert"></p>
-  <div class="row"><button type="button" class="btn" id="formBack">กลับ</button><button class="btn main" id="formSave">บันทึก</button></div>
+  <div class="f"><label for="note">หมายเหตุ <small>(ไม่บังคับ เช่น เวลาโอน ชื่อบัญชีที่โอน)</small></label><textarea id="note" rows="2" maxlength="300"></textarea></div>
+  <div class="foot"><p class="err" id="formErr" role="alert"></p><button class="btn main" id="formSave">บันทึก</button></div>
 </form></dialog>
-<dialog id="info"><div id="infoBody"></div></dialog>
+<dialog id="info" aria-labelledby="infoTitle"><div id="infoBody"></div></dialog>
 <div id="toast" role="status" hidden></div>
 
 <script>
@@ -202,25 +331,39 @@ const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
   const n = document.createElement(tag);
   for (const k in props) k in n && k !== 'dataset' ? n[k] = props[k] : k === 'dataset' ? Object.assign(n.dataset, props[k]) : n.setAttribute(k, props[k]);
-  n.append(...kids.filter(k => k != null));
+  n.append(...kids.filter(k => k != null && k !== false));
   return n;
 };
+const icon = name => {
+  const ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), u = document.createElementNS(ns, 'use');
+  s.setAttribute('class', 'i'); s.setAttribute('aria-hidden', 'true'); u.setAttribute('href', '#i-' + name);
+  s.append(u);
+  return s;
+};
+// ไม่แตะหน้าจอถ้าข้อความเหมือนเดิม โปรแกรมอ่านหน้าจอจะได้ไม่อ่านซ้ำทุกรอบที่อัปเดต
+const put = (id, t) => { if ($(id).textContent !== t) $(id).textContent = t; };
+const drawn = {};
+const same = (k, ...v) => { const s = JSON.stringify(v); return drawn[k] === s || (drawn[k] = s, false); };
 const store = {
   get(k) { try { return localStorage.getItem('seat.' + k) || ''; } catch (e) { return ''; } },
   set(k, v) { try { localStorage.setItem('seat.' + k, v); } catch (e) {} }
 };
-const banner = t => { $('off').textContent = t; $('off').hidden = !t; };
+const root = document.documentElement.style;
+const banner = t => { put('off', t); $('off').hidden = !t; root.setProperty('--off', $('off').offsetHeight + 'px'); };
 const baht = n => n.toLocaleString('en-US') + ' บาท';
+const clock = () => new Date().toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok', hourCycle: 'h23' }) + ' น.';
 
+const HINT = { one: 'แตะที่นั่งที่ต้องการ', range: 'แตะที่นั่งแรกของช่วง', type: 'พิมพ์เลขด้านบน หรือแตะที่นั่ง' };
+let mode = HINT[store.get('mode')] ? store.get('mode') : 'one'; // วิธีเลือกที่นั่งที่ใช้ล่าสุด
 let token = store.get('token');
-let state = null, bookings = {}, zone = '500', view = 'map', ranged = false, start = 0;
-let picked = new Set(), seatEls = {}, miniEls = {};
+let state = null, bookings = {}, zone = '500', view = 'map', start = 0, updated = '';
+let picked = new Set(), zoneEls = {}, seatEls = {}, rowEls = [];
 let editing = null;            // เลขที่จองที่กำลังแก้ไข, null = ลงใหม่
 let pending = null;            // คำขอบันทึกล่าสุด { key, req }
 let changes = 0, busy = false; // changes กันผลอ่านเก่ามาทับผลบันทึกใหม่
 let slip = '', slipTurn = 0;    // รูปสลิปที่เลือกในฟอร์ม (data URL ที่ย่อแล้ว)
 const uploads = {};             // สลิปที่กำลังส่งหรือส่งไม่สำเร็จ { เลขที่จอง: { image, busy, err } }
-let openId = null, drop = new Set();
+let openId = null, drop = new Set(), bareOnly = false, nested = false; // nested = หน้าย่อยที่ปุ่มกลับพาไปหน้ารายละเอียด
 
 /* ---------- ติดต่อ Apps Script ---------- */
 // ห้ามเพิ่ม header เอง: เบราว์เซอร์จะส่ง OPTIONS มาก่อน ซึ่ง Apps Script ไม่รองรับ แล้วจะเรียกไม่ได้เลย
@@ -248,7 +391,7 @@ async function send(action, data) {
 let polling = false;
 async function poll() {
   if (!token || busy || polling || document.hidden) return;
-  polling = true;
+  polling = true; $('refresh').classList.add('spin');
   const at = changes;
   try {
     const r = await call({ action: 'state', token });
@@ -258,21 +401,25 @@ async function poll() {
       else if (r.ok) apply(r.state);
     }
   } catch (e) {
-    banner(state ? 'เชื่อมต่อไม่ได้ ข้อมูลอาจไม่ล่าสุด' : 'เชื่อมต่อไม่ได้ กำลังลองใหม่…');
-  } finally { polling = false; }
+    if (token) banner('เชื่อมต่อไม่ได้ ' + (state ? `ข้อมูลเมื่อ ${updated} ` : '') + 'กำลังลองใหม่…');
+  } finally { polling = false; $('refresh').classList.remove('spin'); }
 }
 setInterval(poll, 20000);
 document.addEventListener('visibilitychange', poll);
+addEventListener('online', poll);
+$('refresh').onclick = poll;
 
 function apply(s) {
   const first = !state;
   state = s;
   bookings = Object.fromEntries(s.bookings.map(b => [b.id, b]));
+  updated = clock();
+  put('who', 'อัปเดตอัตโนมัติ ' + updated);
   if (first) {
     $('title').textContent = s.event.show;
-    $('login').hidden = true;
-    $('app').hidden = $('dock').hidden = $('logout').hidden = false;
-    $('who').textContent = s.event.place;
+    $('login').hidden = $('load').hidden = true;
+    $('app').hidden = $('dock').hidden = $('refresh').hidden = false;
+    $('zones').replaceChildren(...s.zones.map(z => zoneEls[z.id] = el('button', { dataset: { z: z.id } }, z.id + ' ', el('small'))));
     drawZone(); go('map');
   }
   // บันทึกสำเร็จแล้วแต่คำตอบหายระหว่างทาง
@@ -282,11 +429,9 @@ function apply(s) {
   if (lost.length && !(mine && busy)) {
     lost.forEach(id => picked.delete(id));
     const msg = 'มีคนลงที่นั่งนี้ไปแล้ว จึงเอาออกให้: ' + describe(lost);
-    if ($('form').open && !editing) {
-      $('formErr').textContent = msg;
-      if (!picked.size) $('form').close();
-    }
-    toast(msg);
+    const open = $('form').open && !editing;
+    if (open && !picked.size) $('form').close();
+    if (open && picked.size) put('formErr', msg); else toast(msg);
   }
   if (start && zone + '-' + start in s.taken) start = 0;
   paint();
@@ -296,29 +441,43 @@ function apply(s) {
 /* ---------- เข้าสู่ระบบ ---------- */
 function showLogin(msg = '') {
   changes++; // ทิ้งผลอ่านที่ยังค้างอยู่ ไม่อย่างนั้นผังจะเด้งกลับมาหลังออกจากระบบ
-  token = ''; store.set('token', ''); state = null; picked.clear(); pending = null; start = 0;
-  $('form').close(); $('info').close(); setSlip('');
+  token = ''; store.set('token', ''); state = null; picked.clear(); pending = null; start = 0; view = 'map';
+  $('bookForm').reset(); setSlip('');
+  $('form').close(); $('info').close(); $('toast').hidden = true; banner('');
   for (const id in uploads) delete uploads[id];
-  $('app').hidden = $('dock').hidden = $('logout').hidden = true;
+  // ชื่อลูกค้าต้องไม่ค้างอยู่ในหน้าหลังออกจากระบบ
+  $('q').value = ''; bareOnly = false;
+  for (const k of ['blocks', 'list', 'sum', 'infoBody']) { $(k).replaceChildren(); delete drawn[k]; }
+  $('app').hidden = $('dock').hidden = $('refresh').hidden = $('load').hidden = true;
   $('login').hidden = false;
-  $('who').textContent = 'สำหรับแอดมิน';
-  $('password').value = '';
-  $('loginErr').textContent = msg;
+  put('who', 'สำหรับแอดมิน');
+  $('password').value = ''; peek(false);
+  put('loginErr', msg);
+  keepBack();
 }
+function peek(show) {
+  $('password').type = show ? 'text' : 'password';
+  $('peek').firstChild.textContent = show ? 'ซ่อน' : 'แสดง';
+}
+$('peek').onclick = () => peek($('password').type === 'password');
 $('login').onsubmit = async e => {
   e.preventDefault();
   const b = $('login').querySelector('.btn');
-  b.disabled = true; b.textContent = 'กำลังตรวจสอบ…'; $('loginErr').textContent = '';
+  b.disabled = true; b.textContent = 'กำลังตรวจสอบ…'; put('loginErr', '');
   try {
     const r = await call({ action: 'login', pin: $('password').value.trim() });
     if (r.ok) {
       token = r.token; store.set('token', token);
-      apply(r.state);
-    } else $('loginErr').textContent = r.message;
-  } catch (err) { $('loginErr').textContent = 'เชื่อมต่อระบบไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่ ถ้าเพิ่งติดตั้ง ให้ตรวจว่าตอน Deploy เลือกให้ทุกคน (Anyone) เข้าถึงได้'; }
+      peek(false); apply(r.state);
+    } else { put('loginErr', r.message); $('password').focus(); }
+  } catch (err) { put('loginErr', 'เชื่อมต่อระบบไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่ ถ้าเพิ่งติดตั้ง ให้ตรวจว่าตอน Deploy เลือกให้ทุกคน (Anyone) เข้าถึงได้'); }
   b.disabled = false; b.textContent = 'เข้าสู่ระบบ';
 };
-$('logout').onclick = () => showLogin();
+$('logout').onclick = () => show('ออกจากระบบ', closeInfo, true,
+  el('p', {}, 'ครั้งหน้าต้องใส่รหัสผ่านใหม่ในเครื่องนี้'),
+  picked.size > 0 && el('p', { className: 'err' }, `ที่นั่งที่เลือกไว้ ${picked.size} ที่ยังไม่ได้บันทึก`),
+  Object.keys(uploads).length > 0 && el('p', { className: 'err' }, 'ยังมีสลิปที่ส่งไม่เสร็จ ถ้าออกตอนนี้ต้องแนบใหม่'),
+  el('button', { className: 'btn main wide', id: 'logoutYes', onclick: () => showLogin() }, 'ออกจากระบบ'));
 
 /* ---------- ผังที่นั่ง ---------- */
 const zoneOf = id => state.zones.find(z => z.id === id);
@@ -338,73 +497,86 @@ function describe(ids) {
     return 'โซน ' + z.slice(1) + ': ' + runs.map(r => r[0] === r[1] ? r[0] : r[0] + '–' + r[1]).join(', ');
   }).join(' / ');
 }
-function miniMap(z, keep) {
-  const box = document.createDocumentFragment();
-  for (let r = 0; r < z.rows; r++) {
-    const line = el('div');
-    for (let i = 1; i <= z.perRow; i++) {
-      const id = z.id + '-' + (r * z.perRow + i), c = el('i');
-      if (keep) { c.dataset.id = id; keep[id] = c; }
-      else if (id in state.taken) c.className = 'sold';
-      line.append(c);
-      if (i === z.left) line.append(el('i', { className: 'aisle' }));
-    }
-    box.append(line);
-  }
-  return box;
-}
 function drawZone() {
   const z = zoneOf(zone);
-  seatEls = {}; miniEls = {};
+  seatEls = {};
   $('v-map').dataset.z = zone;
-  $('mini').replaceChildren(miniMap(z, miniEls));
-  $('blocks').replaceChildren(...Array.from({ length: z.rows }, (_, r) => {
+  rowEls = Array.from({ length: z.rows }, (_, r) => {
     const base = r * z.perRow;
     const side = (name, a, b) => el('div', { className: 'block' },
-      el('h3', {}, `แถว ${r + 1} ${name} `, el('span', {}, `เลข ${a}–${b}`)),
+      el('h2', {}, `แถว ${r + 1} ${name}`, el('span', {}, `เลข ${a}–${b}`)),
       el('div', { className: 'seats' }, ...Array.from({ length: b - a + 1 }, (_, i) => {
         const id = zone + '-' + (a + i);
         return seatEls[id] = el('button', { className: 'seat', dataset: { id } });
       })));
     return el('div', { className: 'pair' }, side('ฝั่งซ้าย', base + 1, base + z.left), side('ฝั่งขวา', base + z.left + 1, base + z.perRow));
-  }));
+  });
+  $('blocks').replaceChildren(...rowEls);
+  $('rows').replaceChildren(...rowEls.map((row, r) => el('button', { onclick: () => reveal(row, 'start') }, `แถว ${r + 1} `, el('small'))));
 }
+const reveal = (n, block) => n.scrollIntoView({ block, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
 function paint() {
-  $('zones').replaceChildren(...state.zones.map(z => {
-    const free = count(z) - soldIn(z);
-    return el('button', { dataset: { z: z.id }, 'aria-pressed': z.id === zone, 'aria-label': `โซน ${z.id} บาท ว่าง ${free} ที่` },
-      z.id, el('small', {}, free ? 'ว่าง ' + free : 'เต็ม'));
-  }));
-  for (const id in seatEls) {
-    const b = seatEls[id], n = id.split('-')[1], sold = id in state.taken, sel = picked.has(id);
-    const who = sold ? (bookings[state.taken[id]] || { name: 'กันไว้' }).name : '';
-    b.className = 'seat' + (sold ? ' sold' : sel ? ' sel' : '') + (+n === start ? ' start' : '');
-    miniEls[id].className = sold ? 'sold' : sel ? 'sel' : '';
-    b.setAttribute('aria-pressed', sel);
-    b.setAttribute('aria-label', `ที่นั่ง ${n} ` + (sold ? 'ขายแล้ว ' + who : sel ? 'เลือกอยู่' : 'ว่าง'));
-    b.replaceChildren(n, ...(who ? [el('small', {}, who)] : []));
+  for (const z of state.zones) {
+    const b = zoneEls[z.id], free = count(z) - soldIn(z);
+    b.setAttribute('aria-pressed', z.id === zone);
+    b.setAttribute('aria-label', `โซน ${z.id} ` + (free ? `ว่าง ${free} ที่` : 'เต็ม'));
+    b.lastChild.textContent = free ? 'ว่าง ' + free : 'เต็ม';
   }
-  $('m-one').setAttribute('aria-pressed', !ranged);
-  $('m-range').setAttribute('aria-pressed', ranged);
-  $('range').hidden = !ranged;
-  $('hint').textContent = start ? `เริ่มที่ ${start} แล้ว แตะที่นั่งสุดท้าย` : 'แตะที่นั่งแรกแล้วแตะที่นั่งสุดท้าย หรือพิมพ์เลข';
-  $('hint').className = start ? 'on' : '';
-  $('cart').hidden = !picked.size || view !== 'map';
-  $('cartSum').textContent = `${picked.size} ที่นั่ง ${baht(priceOf([...picked]))}`;
-  $('cartSeats').textContent = describe(picked);
+  for (const id in seatEls) {
+    const b = seatEls[id], n = id.split('-')[1], sold = id in state.taken, sel = picked.has(id), first = +n === start;
+    const who = sold ? (bookings[state.taken[id]] || { name: 'กันไว้' }).name : '', small = who || (first ? 'เริ่ม' : '');
+    const cls = 'seat' + (sold ? ' sold' : sel ? ' sel' : '') + (first ? ' start' : '');
+    if (b.drawn === cls + small) continue;
+    b.drawn = cls + small;
+    b.className = cls;
+    if (sold) b.removeAttribute('aria-pressed'); else b.setAttribute('aria-pressed', sel);
+    b.setAttribute('aria-label', `ที่นั่ง ${n} ` + (sold ? who + (bookings[state.taken[id]] ? ' ขายแล้ว' : '') : first ? 'เริ่ม' : sel ? 'เลือกอยู่' : 'ว่าง'));
+    b.replaceChildren(n, ...(small ? [' ', el('small', {}, small)] : []));
+  }
+  const z = zoneOf(zone);
+  [...$('rows').children].forEach((b, r) => {
+    const a = r * z.perRow + 1, e = a + z.perRow - 1;
+    let free = 0;
+    for (let n = a; n <= e; n++) if (!(zone + '-' + n in state.taken)) free++;
+    b.lastChild.textContent = free ? `${a}–${e}` : 'เต็ม';
+  });
+  for (const b of $('mode').children) b.setAttribute('aria-pressed', b.dataset.m === mode);
+  $('rows').hidden = mode === 'type'; $('type').hidden = mode !== 'type';
+  // แถบล่างบอกขั้นต่อไปเสมอ และสูงเท่าเดิม ผังจะได้ไม่ขยับตอนเลือกที่นั่งแรก
+  const n = picked.size;
+  $('cart').hidden = view !== 'map';
+  $('cart').classList.toggle('idle', !start && !n);
+  put('cartSum', start ? `เริ่มที่เลข ${start}` : n ? `${n} ที่นั่ง ${baht(priceOf([...picked]))}` : HINT[mode]);
+  put('cartSeats', start ? 'แตะที่นั่งสุดท้ายของช่วง' : describe(picked));
+  $('clear').hidden = !start && !n; put('clear', start ? 'ยกเลิก' : 'ล้าง');
+  $('next').hidden = start > 0 || !n;
   if (view === 'list') paintList();
   if (view === 'sum') paintSum();
+  spy();
 }
+// บอกว่ากำลังดูแถวไหนอยู่
+function spy() {
+  if (!state || view !== 'map') return;
+  const edge = $('top').getBoundingClientRect().bottom + 80;
+  let at = 0;
+  rowEls.forEach((r, i) => { if (r.getBoundingClientRect().top < edge) at = i; });
+  if (scrollY > 0 && innerHeight + scrollY > document.documentElement.scrollHeight - 8) at = rowEls.length - 1;
+  [...$('rows').children].forEach((b, i) => b.setAttribute('aria-current', i === at));
+}
+addEventListener('scroll', spy, { passive: true });
+const toTop = () => scrollTo(0, Math.min(scrollY, $('v-' + view).offsetTop)); // ขึ้นบนสุดของเนื้อหาใหม่ โดยแถบที่ตรึงไว้ไม่ขยับ
 $('zones').onclick = e => { const b = e.target.closest('button'); if (b) openZone(b.dataset.z); };
 function openZone(id) {
-  if (id !== zone) { zone = id; start = 0; drawZone(); scrollTo(0, 0); }
+  if (id !== zone) { zone = id; start = 0; typeErr(''); drawZone(); toTop(); }
   paint();
 }
-$('m-one').onclick = () => { ranged = false; start = 0; paint(); };
-$('m-range').onclick = () => { ranged = true; start = 0; paint(); };
-$('mini').onclick = e => {
-  const id = e.target.dataset.id;
-  if (id) seatEls[id].scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+$('mode').onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  mode = b.dataset.m; store.set('mode', mode);
+  start = 0; typeErr(''); $('toast').hidden = true;
+  paint();
+  if (mode === 'type') $('from').focus();
 };
 $('blocks').onclick = e => {
   const b = e.target.closest('.seat');
@@ -414,35 +586,51 @@ $('blocks').onclick = e => {
     const bid = state.taken[id];
     return bookings[bid] ? showBooking(bid) : toast('ที่นั่งนี้ถูกกันไว้ใน Google Sheet');
   }
-  if (!ranged || (!start && picked.has(id))) picked.has(id) ? picked.delete(id) : picked.add(id);
+  if (mode !== 'range' || (!start && picked.has(id))) picked.has(id) ? picked.delete(id) : picked.add(id);
   else if (!start) start = n;
-  else { if (pickRange(start, n)) start = 0; }
+  else { const err = pickRange(start, n); if (err) toast(err); else start = 0; }
   paint();
 };
-$('range').onsubmit = e => {
-  e.preventDefault();
-  const a = +$('from').value, b = +$('to').value, max = count(zoneOf(zone));
-  if (![a, b].every(n => Number.isInteger(n) && n >= 1 && n <= max)) return toast(`โซน ${zone} มีเลข 1–${max}`);
-  if (pickRange(a, b)) {
-    start = 0; $('from').value = $('to').value = ''; document.activeElement.blur();
-    paint();
-    seatEls[zone + '-' + Math.min(a, b)].scrollIntoView({ block: 'center' });
-  }
-};
-// เลือกทั้งช่วง ถ้ามีที่นั่งขายแล้วคั่นอยู่จะไม่เลือกให้ เพราะลูกค้าต้องการนั่งติดกัน
+// เลือกทั้งช่วง คืนข้อความเมื่อเลือกไม่ได้ ถ้ามีที่นั่งไม่ว่างคั่นอยู่จะไม่เลือกให้ เพราะลูกค้าต้องการนั่งติดกัน
 function pickRange(a, b) {
   if (a > b) [a, b] = [b, a];
   const z = zoneOf(zone), ids = [];
   for (let n = a; n <= b; n++) ids.push(zone + '-' + n);
   const sold = ids.filter(id => id in state.taken);
-  if (sold.length) { toast(`เลือก ${a}–${b} ไม่ได้ มีที่นั่งขายแล้ว: ` + describe(sold).split(': ')[1]); return false; }
+  if (sold.length) return a === b ? `เลข ${a} ไม่ว่าง` : `เลือก ${a}–${b} ไม่ได้ เพราะไม่ว่าง: ` + describe(sold).split(': ')[1];
   ids.forEach(id => picked.add(id));
   const row = n => Math.ceil(n / z.perRow), left = n => (n - 1) % z.perRow < z.left;
   if (row(a) !== row(b)) toast(`เลือก ${a}–${b} แล้ว แต่ช่วงนี้อยู่คนละแถว`);
   else if (left(a) !== left(b)) toast(`เลือก ${a}–${b} แล้ว แต่มีทางเดินกลางคั่น`);
-  return true;
+  return '';
 }
-$('clear').onclick = () => { picked.clear(); start = 0; paint(); };
+function typeErr(t) { put('typeErr', t); for (const i of ['from', 'to']) $(i).setAttribute('aria-invalid', !!t); }
+$('type').onsubmit = e => {
+  e.preventDefault();
+  const a = $('from').value.trim(), b = $('to').value.trim() || a, max = count(zoneOf(zone));
+  const err = !a ? 'ใส่เลขที่นั่งก่อน'
+    : [a, b].some(v => !/^\d+$/.test(v) || +v < 1 || +v > max) ? `โซน ${zone} มีเลข 1–${max}` : pickRange(+a, +b);
+  typeErr(err);
+  if (err) { $('from').focus(); return $('from').select(); }
+  $('type').reset(); document.activeElement.blur();
+  paint();
+  const seen = () => reveal(seatEls[zone + '-' + Math.min(a, b)], 'center');
+  seen();
+  addEventListener('resize', seen); setTimeout(() => removeEventListener('resize', seen), 1000); // แป้นพิมพ์ปิดแล้วจอสูงขึ้น ต้องเลื่อนไปหาใหม่
+};
+$('from').onkeydown = e => { if (e.key === 'Enter' && $('from').value && !$('to').value) { e.preventDefault(); $('to').focus(); } };
+$('clear').onclick = () => {
+  if (start) { start = 0; return paint(); }
+  // เริ่มใหม่ทั้งหมดรวมฟอร์ม ชื่อหรือสลิปจะได้ไม่ค้างไปติดลูกค้าคนถัดไป
+  const seats = [...picked], text = ['name', 'phone', 'note'].map(k => $(k).value), image = slip;
+  picked.clear(); $('bookForm').reset(); setSlip('');
+  paint();
+  toast('ล้างที่เลือกไว้แล้ว', 'เลิกทำ', () => {
+    seats.forEach(id => { if (!(id in state.taken)) picked.add(id); });
+    ['name', 'phone', 'note'].forEach((k, i) => { $(k).value = text[i]; });
+    setSlip(image); view === 'map' ? paint() : go('map');
+  });
+};
 
 /* ---------- ฟอร์มลงชื่อ / แก้ไข ---------- */
 function paintPick() {
@@ -453,19 +641,28 @@ function openForm(b) {
   editing = b ? b.id : null;
   $('formTitle').textContent = b ? 'แก้ไขข้อมูล ' + b.id : 'ลงชื่อผู้จอง';
   if (b) { $('name').value = b.name; $('phone').value = b.phone; $('note').value = b.note; }
-  $('formErr').textContent = '';
+  nameErr(''); put('formErr', ''); put('slipErr', '');
   $('slipBox').hidden = !state.slips; // Code.gs ที่ Deploy อยู่ยังไม่รองรับ
   if (b) setSlip('');
   $('slipNote').textContent = b && b.slip ? '(มีแล้ว เลือกใหม่เพื่อเปลี่ยนรูป)' : '(ไม่บังคับ)';
   paintPick();
-  $('form').showModal();
+  $('form').showModal(); $('form').scrollTop = 0; keepBack();
 }
+function nameErr(t) { put('nameErr', t); $('name').setAttribute('aria-invalid', !!t); }
 $('next').onclick = () => openForm();
-$('formBack').onclick = () => $('form').close();
-$('form').addEventListener('cancel', e => { if (busy) e.preventDefault(); });
+$('formBack').onclick = () => { const id = editing; $('form').close(); if (id) showBooking(id); };
 $('form').addEventListener('close', () => { if (editing) { $('bookForm').reset(); setSlip(''); } editing = null; });
+$('bookForm').onreset = () => { nameErr(''); put('phoneTip', ''); };
+$('name').oninput = () => nameErr('');
+// ปุ่มถัดไปบนแป้นพิมพ์ต้องไปช่องต่อไป ไม่ใช่บันทึกทั้งที่ยังกรอกไม่ครบ
+$('name').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('phone').focus(); } };
+$('phone').onblur = () => {
+  const d = $('phone').value.replace(/\D/g, '');
+  put('phoneTip', d && d.length < 10 && !/^0[2-57]\d{7}$/.test(d) ? `มี ${d.length} หลัก ตรวจอีกครั้งว่าพิมพ์ครบไหม` : '');
+};
 
 /* ---------- สลิป ---------- */
+const BAD_IMAGE = 'เปิดไฟล์นี้ไม่ได้ กรุณาเลือกรูปภาพ หรือถ่ายภาพหน้าจอสลิปแล้วเลือกใหม่';
 function setSlip(url) {
   slipTurn++;
   slip = url; $('slipFile').value = '';
@@ -482,18 +679,19 @@ async function shrink(file) {
     const g = c.getContext('2d');
     g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
     return c.toDataURL('image/jpeg', .8);
-  } finally { URL.revokeObjectURL(url); }
+  } catch (e) { return ''; } finally { URL.revokeObjectURL(url); }
 }
 $('slipFile').onchange = async () => {
   const f = $('slipFile').files[0], turn = ++slipTurn;
   if (!f) return;
-  $('formErr').textContent = ''; $('formSave').disabled = true;
-  let url = '';
-  try { url = await shrink(f); } catch (e) {}
-  if (!busy) $('formSave').disabled = false;
+  const save = $('formSave');
+  put('slipErr', '');
+  if (!busy) { save.disabled = true; save.textContent = 'กำลังเตรียมรูป…'; }
+  const url = await shrink(f);
+  if (!busy) { save.disabled = false; save.textContent = 'บันทึก'; }
   if (turn !== slipTurn) return;
   setSlip(url);
-  if (!url) $('formErr').textContent = 'เปิดไฟล์นี้ไม่ได้ กรุณาเลือกรูปภาพ หรือถ่ายภาพหน้าจอสลิปแล้วเลือกใหม่';
+  if (!url) put('slipErr', BAD_IMAGE);
 };
 $('slipDel').onclick = () => setSlip('');
 // ส่งแยกหลังบันทึกการจอง: ถ้ารูปมีปัญหา ที่นั่งยังลงไว้แล้ว และระหว่างส่งยังทำงานอื่นต่อได้
@@ -508,21 +706,32 @@ async function upload(id, image) {
   changes++;
   u.busy = false; u.err = r.ok ? '' : r.message;
   if (r.ok) { delete uploads[id]; if (bookings[id]) bookings[id].slip = true; }
+  paint();
   if ($('info').open && openId === id && $('slipLine')) paintSlip(id);
   else toast(r.ok ? 'แนบสลิปแล้ว ' + id : `แนบสลิป ${id} ไม่สำเร็จ เปิดรายการนี้เพื่อส่งอีกครั้ง`);
 }
 function paintSlip(id) {
-  const box = $('slipLine'), u = uploads[id], b = bookings[id];
-  if (!box || !b || openId !== id) return;
-  box.replaceChildren(...(u && u.busy ? [el('p', { role: 'status' }, 'กำลังแนบสลิป…')]
-    : u ? [el('p', { className: 'err', role: 'alert' }, 'บันทึกการจองแล้ว แต่แนบสลิปไม่สำเร็จ: ' + u.err),
-      el('div', { className: 'row' }, el('button', { className: 'btn', onclick: () => upload(id, u.image) }, 'ส่งสลิปอีกครั้ง'))]
-    : b.slip ? [el('div', { className: 'row gap' }, el('button', { className: 'btn', onclick: () => showSlip(id) }, 'ดูสลิป'))] : []));
+  const line = $('slipLine'), tile = $('slipTile'), u = uploads[id], b = bookings[id];
+  if (!line || !b || openId !== id) return;
+  line.replaceChildren(...(u && u.err ? [el('p', { className: 'err', role: 'alert' }, 'บันทึกการจองแล้ว แต่แนบสลิปไม่สำเร็จ: ' + u.err),
+    el('button', { className: 'btn wide', onclick: () => upload(id, u.image) }, 'ส่งสลิปอีกครั้ง')] : []));
+  if (!tile) return;
+  const wait = () => { tile.className = 'spin'; tile.replaceChildren(el('button', { className: 'tile', disabled: true }, icon('wait'), 'กำลังแนบ…')); };
+  const file = el('input', { className: 'sr', type: 'file', accept: 'image/*', onchange: async () => {
+    if (!file.files[0]) return;
+    wait();
+    const url = await shrink(file.files[0]);
+    if (url) return upload(id, url);
+    paintSlip(id); line.replaceChildren(el('p', { className: 'err', role: 'alert' }, BAD_IMAGE));
+  } });
+  if (u && u.busy) return wait();
+  tile.className = '';
+  tile.replaceChildren(b.slip ? el('button', { className: 'tile', onclick: () => showSlip(id) }, icon('slip'), 'ดูสลิป')
+    : el('label', { className: 'tile' }, icon('image'), 'แนบสลิป', file));
 }
 async function showSlip(id) {
   const body = el('div', {}, el('p', { role: 'status' }, 'กำลังเปิดสลิป…'));
-  $('infoBody').replaceChildren(el('div', {}, el('h2', {}, 'สลิป ' + id), body,
-    el('div', { className: 'row gap' }, el('button', { className: 'btn', onclick: () => bookings[id] ? showBooking(id) : $('info').close() }, 'กลับ'))));
+  show('สลิป ' + id, () => backTo(id), true, body);
   let r;
   try { r = await call({ action: 'slipView', token, data: { id } }); }
   catch (e) { r = { message: 'เชื่อมต่อไม่ได้ กรุณาลองอีกครั้ง' }; }
@@ -534,8 +743,8 @@ $('bookForm').onsubmit = async e => {
   e.preventDefault();
   if (busy) return;
   const d = { name: $('name').value.trim(), phone: $('phone').value.trim(), note: $('note').value.trim() };
-  if (!d.name) { $('formErr').textContent = 'กรุณาใส่ชื่อผู้จอง'; return $('name').focus(); }
-  $('formErr').textContent = '';
+  if (!d.name) { nameErr('กรุณาใส่ชื่อผู้จอง'); return $('name').focus(); }
+  put('formErr', '');
   $('formSave').disabled = $('formBack').disabled = true; $('formSave').textContent = 'กำลังบันทึก…';
   let r;
   if (editing) r = await send('edit', { ...d, id: editing });
@@ -550,12 +759,12 @@ $('bookForm').onsubmit = async e => {
   if (r.code === 'AUTH') return;
   if (!r.ok) {
     if (r.code !== 'NET' && r.code !== 'ERROR') pending = null; // ยังไม่รู้ผล ต้องส่งซ้ำด้วยคำขอเดิม
-    if ($('form').open) $('formErr').textContent = r.message;
+    if ($('form').open) put('formErr', r.message);
     return;
   }
   if (editing) {
     const image = slip;
-    $('form').close(); toast('บันทึกการแก้ไขแล้ว'); showBooking(r.id);
+    $('form').close(); showBooking(r.id); toast('บันทึกการแก้ไขแล้ว');
     if (image) upload(r.id, image);
   }
   else saved(r.id);
@@ -571,115 +780,203 @@ function saved(id) {
 }
 
 /* ---------- รายละเอียดการจอง ---------- */
+// ปุ่มบนหัวหน้าต่างคือทางออกเสมอ: "กลับ" อยู่ซ้าย "ปิด" อยู่ขวา ปุ่มย้อนกลับของมือถือก็กดปุ่มนี้ให้
+function show(title, leave, back, ...body) {
+  nested = back && leave !== closeInfo;
+  const x = el('button', { className: 'x', onclick: leave }, icon(back ? 'back' : 'x'), back ? 'กลับ' : 'ปิด');
+  const h = el('h2', { id: 'infoTitle' }, ...[].concat(title));
+  $('infoBody').replaceChildren(el('div', { className: 'head' }, ...(back ? [x, h] : [h, x])), ...body.filter(Boolean));
+  if ($('info').open) x.focus(); else $('info').showModal();
+  $('info').scrollTop = 0; keepBack();
+}
+const closeInfo = () => $('info').close();
+const backTo = id => bookings[id] ? showBooking(id) : closeInfo();
 function showBooking(id, fresh) {
   const b = bookings[id];
   if (!b) return;
-  openId = id; drop.clear();
+  openId = id;
   const msg = `${state.event.show}\n${state.event.title}\n${state.event.place}\n\nยืนยันที่นั่ง คุณ${b.name}\n${describe(b.seats)}\nรวม ${b.seats.length} ที่นั่ง ${baht(priceOf(b.seats))}\nเลขที่จอง ${b.id}\nสอบถาม ${state.event.contact}`;
-  $('infoBody').replaceChildren(el('div', {},
-    el('h2', {}, fresh ? 'บันทึกแล้ว' : b.name),
+  const tel = b.phone.replace(/[^\d+]/g, '');
+  show(fresh ? [icon('check'), 'บันทึกแล้ว'] : b.name, closeInfo, false,
     el('div', { className: 'pick' }, el('b', {}, describe(b.seats)), `${b.seats.length} ที่นั่ง ${baht(priceOf(b.seats))}`),
     ...[fresh && 'ชื่อ ' + b.name, b.phone && 'โทร ' + b.phone, b.note && 'หมายเหตุ ' + b.note].filter(Boolean).map(t => el('p', {}, t)),
     el('p', { className: 'dim' }, `${b.id} บันทึกเมื่อ ${b.time}`),
+    el('div', { className: 'tiles' },
+      tel.length > 8 && el('a', { className: 'tile', href: 'tel:' + tel }, icon('phone'), 'โทร'),
+      state.slips && el('div', { id: 'slipTile', role: 'status' }),
+      el('button', { className: 'tile', onclick: () => { closeInfo(); openForm(b); } }, icon('edit'), 'แก้ไขข้อมูล')),
     el('div', { id: 'slipLine' }),
-    el('div', { className: 'row gap' }, el('button', { className: 'btn main', onclick: () => copy(msg) }, 'คัดลอกข้อความส่งลูกค้า')),
-    fresh ? null : el('div', { className: 'row gap' },
-      el('button', { className: 'btn', onclick: () => { $('info').close(); openForm(b); } }, 'แก้ไขข้อมูล'),
-      el('button', { className: 'btn danger', onclick: () => showRelease(id) }, 'คืนที่นั่ง')),
-    el('div', { className: 'row gap' }, el('button', { className: 'btn', onclick: () => $('info').close() }, fresh ? 'เสร็จสิ้น' : 'ปิด'))));
-  if (!$('info').open) $('info').showModal();
-  $('info').scrollTop = 0;
+    el('button', { className: 'btn main wide', 'aria-live': 'polite', onclick: e => copy(msg, e.currentTarget) }, icon('copy'), 'คัดลอกข้อความส่งลูกค้า'),
+    fresh ? el('button', { className: 'btn wide', onclick: closeInfo }, 'เสร็จสิ้น')
+      : el('button', { className: 'btn danger wide', onclick: () => showRelease(id) }, 'คืนที่นั่ง'));
   paintSlip(id);
 }
 function showRelease(id) {
   const b = bookings[id];
-  if (!b) return $('info').close();
+  if (!b) return closeInfo();
   drop = new Set(b.seats.length === 1 ? b.seats : []);
-  const go = el('button', { className: 'btn stop' }), err = el('p', { className: 'err', role: 'alert' });
+  const yes = el('button', { className: 'btn stop wide' }), err = el('p', { className: 'err', role: 'alert' });
   const all = el('button', { className: 'btn', onclick: () => { drop = new Set(drop.size === b.seats.length ? [] : b.seats); draw(); } });
-  const back = el('button', { className: 'btn', onclick: () => bookings[id] ? showBooking(id) : $('info').close() }, 'กลับ');
   const chips = el('div', { className: 'chips' }, ...b.seats.map(s => el('button', {
     dataset: { z: s.split('-')[0], id: s }, onclick: () => { drop.has(s) ? drop.delete(s) : drop.add(s); draw(); }
   }, s.replace('-', ' เลข '))));
   const draw = () => {
     for (const c of chips.children) c.setAttribute('aria-pressed', drop.has(c.dataset.id));
-    go.textContent = !drop.size ? 'เลือกที่นั่งที่จะคืนก่อน' : drop.size === b.seats.length ? 'ยืนยันยกเลิกการจองทั้งหมด' : `ยืนยันคืน ${drop.size} ที่นั่ง`;
-    go.disabled = !drop.size;
+    yes.textContent = !drop.size ? 'เลือกที่นั่งที่จะคืนก่อน' : drop.size === b.seats.length ? 'ยืนยันยกเลิกการจองทั้งหมด' : `ยืนยันคืน ${drop.size} ที่นั่ง`;
+    yes.disabled = !drop.size;
     all.textContent = drop.size === b.seats.length ? 'ไม่เลือกเลย' : 'เลือกทั้งหมด';
   };
-  go.onclick = async () => {
+  yes.onclick = async () => {
     if (busy) return;
-    go.disabled = back.disabled = true; go.textContent = 'กำลังบันทึก…'; err.textContent = '';
+    const back = $('infoBody').querySelector('.x');
+    yes.disabled = back.disabled = true; yes.textContent = 'กำลังบันทึก…'; err.textContent = '';
     const list = [...drop], r = await send('release', { id, seats: list });
     back.disabled = false;
-    if (r.ok) { $('info').close(); toast('คืนที่นั่งแล้ว ' + describe(list)); }
+    if (r.ok) { closeInfo(); toast('คืนที่นั่งแล้ว ' + describe(list)); }
     else if (r.code !== 'AUTH') { draw(); err.textContent = r.message; }
   };
   draw();
-  $('infoBody').replaceChildren(el('div', {}, el('h2', {}, 'คืนที่นั่งของ ' + b.name),
-    el('p', {}, b.seats.length > 1 ? 'เลือกที่นั่งที่จะคืน แล้วกดปุ่มยืนยันสีแดง' : 'กดปุ่มยืนยันสีแดงเพื่อคืนที่นั่งนี้'), chips, err,
-    b.seats.length > 1 ? el('div', { className: 'row' }, all) : null, el('div', { className: 'row gap' }, go), el('div', { className: 'row gap' }, back)));
+  show('คืนที่นั่งของ ' + b.name, () => backTo(id), true,
+    b.seats.length > 1 ? el('div', { className: 'between' }, el('p', {}, 'แตะที่นั่งที่จะคืน'), all)
+      : el('p', {}, 'กดปุ่มยืนยันสีแดงเพื่อคืนที่นั่งนี้'), chips, err, yes);
 }
-$('info').addEventListener('cancel', e => { if (busy) e.preventDefault(); });
-async function copy(text) {
+$('info').addEventListener('click', e => { if (e.target === $('info') && !busy) closeInfo(); }); // แตะนอกหน้าต่าง
+async function copy(text, b) {
   let ok = false;
   try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
     const t = el('textarea', { value: text, readOnly: true });
-    $('infoBody').append(t); t.focus(); t.select(); t.setSelectionRange(0, text.length);
+    b.after(t); t.focus(); t.select(); t.setSelectionRange(0, text.length);
     try { ok = document.execCommand('copy'); } catch (e2) {}
-    if (ok) t.remove(); else t.rows = 9;
+    if (ok) t.remove(); else { t.rows = 9; return toast('กดค้างที่ข้อความใต้ปุ่มเพื่อคัดลอก'); }
   }
-  toast(ok ? 'คัดลอกแล้ว วางส่งใน LINE ได้เลย' : 'กดค้างที่ข้อความด้านล่างเพื่อคัดลอก');
+  b.replaceChildren(icon('check'), 'คัดลอกแล้ว วางส่งใน LINE ได้เลย');
 }
 
 /* ---------- รายการจอง / สรุป ---------- */
 function paintList() {
-  const q = $('q').value.trim().toLowerCase(), digits = q.replace(/\D/g, '');
+  const q = $('q').value.trim().toLowerCase(), digits = q.replace(/\D/g, ''), pair = q.match(/^\D*(\d+)\D+(\d+)$/); // เช่น "300 45"
   const hit = b => !q || (b.name + ' ' + b.id + ' ' + b.note).toLowerCase().includes(q)
     || (digits.length > 2 && b.phone.replace(/\D/g, '').includes(digits))
-    || b.seats.some(s => s === q || s.split('-')[1] === q);
-  const rows = state.bookings.filter(hit).reverse();
-  $('list').replaceChildren(...(rows.length ? rows.map(b => el('button', { className: 'item', dataset: { id: b.id } },
-    el('span', { className: 'r' }, baht(priceOf(b.seats))), el('b', {}, b.name), el('span', {}, describe(b.seats)),
-    el('span', { className: 'dim' }, [b.id, b.phone, b.time].filter(Boolean).join(' · '))))
-    : [el('p', { className: 'empty' }, q ? 'ไม่พบรายการที่ค้นหา' : 'ยังไม่มีรายการจอง เริ่มลงได้ที่ผังที่นั่ง')]));
+    || b.seats.some(s => s.split('-')[1] === q || (pair && s === pair[1] + '-' + pair[2]));
+  const all = state.bookings, bare = all.filter(b => !b.slip);
+  if (!state.slips) bareOnly = false;
+  const rows = (bareOnly ? bare : all).filter(hit).reverse(), up = rows.map(b => uploads[b.id] && !!uploads[b.id].err);
+  // วาดใหม่เฉพาะตอนข้อมูลเปลี่ยน รอบอัปเดตจะได้ไม่ดึงปุ่มออกจากใต้นิ้ว
+  if (same('list', rows, up, q, bareOnly, all.length, bare.length, state.slips)) return;
+  $('filters').hidden = !state.slips;
+  $('filters').children[0].textContent = `ทั้งหมด ${all.length}`;
+  $('filters').children[1].textContent = `ยังไม่มีสลิป ${bare.length}`;
+  for (const b of $('filters').children) b.setAttribute('aria-pressed', (b.dataset.f === 'bare') === bareOnly);
+  const seats = rows.flatMap(b => b.seats);
+  put('listSum', rows.length ? `${q ? 'พบ ' : ''}${rows.length} รายการ ${seats.length} ที่นั่ง ${baht(priceOf(seats))}` : '');
+  $('list').replaceChildren(...rows.map((b, i) => el('button', { className: 'item', dataset: { id: b.id } },
+    el('span', {},
+      el('span', { className: 'line' }, el('b', {}, b.name), el('span', {}, baht(priceOf(b.seats)))),
+      el('span', { className: 'line' }, el('span', {}, describe(b.seats)),
+        state.slips && (up[i] ? el('span', { className: 'tag bad' }, 'แนบสลิปไม่สำเร็จ') : up[i] === false ? el('span', { className: 'tag' }, 'กำลังแนบสลิป…')
+          : b.slip ? el('span', { className: 'tag ok' }, icon('check'), ' มีสลิป') : el('span', { className: 'tag' }, 'ยังไม่มีสลิป'))),
+      el('span', { className: 'dim' }, [b.id, b.phone, b.time.replace(/\/\d{4}/, '')].filter(Boolean).join(' · '))),
+    icon('next'))));
+  if (!rows.length) $('list').append(el('div', { className: 'empty' },
+    el('p', {}, q ? 'ไม่พบรายการที่ค้นหา' : bareOnly && all.length ? 'ทุกรายการมีสลิปแล้ว' : 'ยังไม่มีรายการจอง'),
+    q ? el('button', { className: 'btn', onclick: () => { $('q').value = ''; paintList(); $('q').focus(); } }, 'ล้างคำค้น')
+      : !all.length && el('button', { className: 'btn', onclick: () => go('map') }, 'ไปลงที่นั่ง')));
 }
-$('q').oninput = paintList;
+$('q').oninput = () => { paintList(); toTop(); };
+$('q').onkeydown = e => { if (e.key === 'Enter') $('q').blur(); };
+$('filters').onclick = e => { const b = e.target.closest('button'); if (b) { bareOnly = b.dataset.f === 'bare'; paintList(); toTop(); } };
 $('list').onclick = e => { const b = e.target.closest('.item'); if (b) showBooking(b.dataset.id); };
+function miniMap(z) {
+  return el('div', { className: 'mini' }, ...Array.from({ length: z.rows }, (_, r) => {
+    const line = el('div');
+    for (let i = 1; i <= z.perRow; i++) {
+      line.append(el('i', { className: z.id + '-' + (r * z.perRow + i) in state.taken ? 'sold' : '' }));
+      if (i === z.left) line.append(el('i', { className: 'aisle' }));
+    }
+    return line;
+  }));
+}
 function paintSum() {
+  if (same('sum', state)) return;
   const all = state.bookings.flatMap(b => b.seats), total = state.zones.reduce((t, z) => t + count(z), 0);
-  const gone = Object.keys(state.taken).length;
-  $('v-sum').replaceChildren(
+  const gone = Object.keys(state.taken).length, bare = state.slips ? state.bookings.filter(b => !b.slip).length : 0;
+  $('sum').replaceChildren(
     el('div', { className: 'total' }, 'ยอดเงินรวม', el('b', {}, baht(priceOf(all))),
       `ขายแล้ว ${all.length} จาก ${total} ที่นั่ง เหลือ ${total - gone}` + (gone > all.length ? ` กันไว้ ${gone - all.length}` : '')),
+    ...(bare ? [el('button', { className: 'btn wide', onclick: () => { bareOnly = true; $('q').value = ''; scrolls.list = 0; go('list'); } }, icon('slip'), `ดูรายการที่ยังไม่มีสลิป (${bare})`)] : []),
     el('div', { className: 'stage' }, 'เวที'),
     ...state.zones.map(z => {
       const mine = all.filter(id => id.startsWith(z.id + '-'));
-      const m = el('div', { className: 'mini' }); m.append(miniMap(z));
       return el('button', { className: 'sumz', dataset: { z: z.id }, onclick: () => { go('map'); openZone(z.id); } },
-        el('span', { className: 'r' }, baht(priceOf(mine))), el('b', {}, 'โซน ' + z.id),
-        ` ขาย ${mine.length} ว่าง ${count(z) - soldIn(z)}`, m);
+        el('span', { className: 'line' }, el('b', {}, 'โซน ' + z.id), baht(priceOf(mine))),
+        el('span', {}, `ขายแล้ว ${mine.length} ว่าง ${count(z) - soldIn(z)}`, el('span', { className: 'go' }, 'ดูผัง', icon('next'))),
+        miniMap(z));
     }));
 }
+const scrolls = {}; // กลับมาแท็บเดิมต้องอยู่ที่เดิม แตะแท็บที่เปิดอยู่ซ้ำคือกลับขึ้นบนสุด
 function go(v) {
+  scrolls[view] = v === view ? 0 : scrollY;
   view = v;
-  for (const b of $('nav').children) b.setAttribute('aria-pressed', b.dataset.v === v);
+  for (const b of $('nav').children) b.setAttribute('aria-current', b.dataset.v === v ? 'page' : 'false');
   for (const k of ['map', 'list', 'sum']) $('v-' + k).hidden = k !== v;
-  scrollTo(0, 0); paint();
+  paint();
+  scrollTo(0, scrolls[v] || 0);
+  keepBack();
 }
 $('nav').onclick = e => { const b = e.target.closest('button'); if (b) go(b.dataset.v); };
 
-let toastTimer;
-function toast(t) {
-  // ย้ายเข้าไปในหน้าต่างที่เปิดอยู่ ไม่อย่างนั้นจะถูกบัง
-  ([...document.querySelectorAll('dialog')].find(d => d.open) || document.body).append($('toast'));
-  $('toast').textContent = t; $('toast').hidden = false;
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, 4500);
+/* ---------- ปุ่มย้อนกลับของมือถือ ---------- */
+// หนึ่งหน้าที่เปิดซ้อน = ประวัติหนึ่งขั้น กดย้อนกลับจึงถอยทีละหน้า ไม่ใช่ออกจากเว็บแล้วที่เลือกไว้หาย
+let depth = 0, leaving = false;
+history.scrollRestoration = 'manual'; // ไม่อย่างนั้นเบราว์เซอร์จะเลื่อนผังไปที่เก่าทุกครั้งที่ถอย
+const opened = () => [$('form'), $('info')].find(d => d.open);
+const level = () => (view === 'map' ? 0 : 1) + (!opened() ? 0 : ($('form').open ? editing : nested) ? 2 : 1);
+const goBack = () => opened() ? opened().querySelector('.x').click() : go('map');
+function keepBack() {
+  const want = level();
+  if (leaving || want === depth) return;
+  if (want < depth) {
+    if (history.state === depth) { leaving = true; history.go(want - depth); }
+    depth = want;
+  }
+  while (depth < want) { depth++; try { history.pushState(depth, ''); } catch (e) {} }
 }
-for (const d of document.querySelectorAll('dialog')) d.addEventListener('close', () => { if (d.contains($('toast'))) document.body.append($('toast')); });
+addEventListener('popstate', e => {
+  if (leaving) leaving = false;
+  else {
+    depth = +e.state || 0;
+    for (let i = 0; i < 3 && level() > depth; i++) goBack();
+  }
+  keepBack();
+});
+for (const d of [$('form'), $('info')]) {
+  // Esc หรือปุ่มย้อนกลับของ Android ถอยทีละหน้าเหมือนกัน (ช่องเลือกไฟล์ก็ส่ง cancel ขึ้นมา ต้องไม่ปิดหน้าต่าง)
+  d.addEventListener('cancel', e => { if (e.target === d) { e.preventDefault(); if (!busy) goBack(); } });
+  d.addEventListener('close', () => { if (d.contains($('toast'))) document.body.append($('toast')); keepBack(); });
+}
+
+let toastTimer;
+function toast(text, label, undo) {
+  // ย้ายเข้าไปในหน้าต่างที่เปิดอยู่ ไม่อย่างนั้นจะถูกบัง
+  (opened() || document.body).append($('toast'));
+  $('toast').hidden = false;
+  $('toast').replaceChildren(el('span', {}, text), ...(undo ? [el('button', { onclick: () => { $('toast').hidden = true; undo(); } }, label)] : []));
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, undo ? 8000 : 4500);
+}
+
+const size = new ResizeObserver(() => { for (const k of ['top', 'dock']) root.setProperty('--' + k, $(k).offsetHeight + 'px'); });
+size.observe($('top')); size.observe($('dock'));
+// แป้นพิมพ์เปิดแล้วจอเตี้ยลง: ช่องที่กำลังพิมพ์ต้องไม่หลบอยู่หลังปุ่มบันทึก
+let tall = innerHeight; // ความสูงจอก่อนแป้นพิมพ์เปิด
+addEventListener('focusin', () => { tall = innerHeight; });
+addEventListener('resize', () => {
+  const shorter = innerHeight < tall;
+  tall = innerHeight;
+  if (shorter && opened() && opened().contains(document.activeElement)) document.activeElement.scrollIntoView({ block: 'nearest' });
+});
 
 if (!API_URL.endsWith('/exec')) { token = ''; $('setup').hidden = false; }
-else if (token) { $('who').textContent = 'กำลังโหลดข้อมูล…'; poll(); }
+else if (token) { $('load').hidden = $('refresh').hidden = false; poll(); }
 else showLogin();
 }
 </script>
