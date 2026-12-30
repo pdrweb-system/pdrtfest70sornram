@@ -34,7 +34,7 @@ assert.equal(seats.length, 651);
 assert.equal(login('000000').code, 'PIN');
 const { token } = login('test-secret');
 const call = (action, data) => post({ action, token, data });
-for (const action of ['state', 'save', 'edit', 'release', 'x']) assert.equal(post({ action, token: 'x', data: {} }).code, 'AUTH');
+for (const action of ['state', 'save', 'edit', 'release', 'slip', 'slipView', 'x']) assert.equal(post({ action, token: 'x', data: {} }).code, 'AUTH');
 assert.equal(call('hasOwnProperty').code, 'BAD');
 assert.equal(JSON.parse(c.doPost({ postData: { contents: 'ไม่ใช่ JSON' } }).text).code, 'ERROR');
 assert.equal(JSON.parse(c.doPost({}).text).code, 'ERROR');
@@ -142,6 +142,35 @@ assert.equal(call('state').state.bookings.some(b => b.id === 'B0007'), true);
   assert.equal(d.release_({ id, seats: ['500-1'] }).ok, true);
   assert.equal(d.mockSheets['รายการจอง'].cells.length, 1);
   assert.equal(d.mockSheets['ยกเลิกแล้ว'].cells.length, 2);
+}
+// สลิป: ไม่บังคับ แนบทีหลังได้ แนบซ้ำแทนที่ของเดิม ตามไปกับรายการที่ยกเลิก และไม่ทับคอลัมน์ที่เจ้าของจดเอง
+{
+  const A = '/9j/AAAA', Z = '/9j/ZZZZ', live = () => Object.values(c.mockFiles).filter(f => !f.trashed);
+  assert.equal(Object.keys(c.mockFolders).length, 1);
+  books[0][11] = 'เจ้าของจดเอง';
+  const id = call('save', { req: 's1', name: 'สลิป', seats: ['100-20', '100-21'] }).id;
+  const has = () => call('state').state.bookings.find(b => b.id === id).slip;
+  assert.equal(has(), false); assert.equal(call('slipView', { id }).code, 'GONE');
+  for (const image of ['', 'PHNjcmlwdD4=', '/9j/<b>', '/9j/' + 'A'.repeat(4e6)]) assert.equal(call('slip', { id, image }).code, 'BAD');
+  assert.equal(call('slip', { id: 'B9999', image: A }).code, 'GONE'); assert.equal(live().length, 0);
+  assert.deepEqual(call('slip', { id, image: A }), { ok: true, id });
+  assert.deepEqual([books[0][11], books[0][12]], ['เจ้าของจดเอง', 'สลิป']);
+  assert.equal(has(), true); assert.equal(call('slipView', { id }).image, A);
+  call('slip', { id, image: Z });
+  assert.equal(live().length, 1); assert.equal(call('slipView', { id }).image, Z);
+  // ถูกยกเลิกระหว่างอัปโหลด: ต้องไม่ทิ้งไฟล์ค้าง
+  const find = c.findBooking_; let n = 0; c.findBooking_ = x => n++ ? null : find(x);
+  assert.equal(call('slip', { id, image: A }).code, 'GONE'); c.findBooking_ = find;
+  assert.equal(live().length, 1);
+  call('release', { id, seats: ['100-20'] }); assert.equal(has(), true);
+  call('release', { id, seats: ['100-21'] });
+  assert.match(bin.find(x => x[0] === id)[bin[0].indexOf('สลิป')], /^https:\/\/drive/);
+  assert.equal(live().length, 1);
+  // โฟลเดอร์ถูกลบ: สร้างใหม่ให้
+  Object.values(c.mockFolders)[0].trashed = true;
+  const id2 = call('save', { req: 's2', name: 'ส', seats: ['100-22'] }).id;
+  assert.equal(call('slip', { id: id2, image: A }).ok, true); assert.equal(Object.keys(c.mockFolders).length, 2);
+  assert.doesNotMatch(JSON.stringify(post({ action: 'seats' })), /drive|สลิป/);
 }
 // รหัสผ่านที่เดาง่ายต้องตั้งไม่ได้
 for (const p of ['', '12345', '123456', '1234567890', '987654', '000000', 'aaaaaaa']) assert.equal(c.isWeak_(p), true, p);

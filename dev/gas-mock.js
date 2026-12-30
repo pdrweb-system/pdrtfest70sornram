@@ -4,6 +4,7 @@
   const parse = v => typeof v === 'string' && v[0] === "'" ? v.slice(1) : v;
   Sheet.prototype = {
     getLastRow() { return this.cells.length; },
+    getMaxColumns() { return 26; },
     getMaxRows() { return this.max; },
     getLastColumn() { return Math.max(0, ...this.cells.map(r => r.length)); },
     deleteRow(r) {
@@ -58,6 +59,8 @@
   g.CacheService = { getScriptCache: () => ({ get: k => cache[k] ?? null, put: (k, v) => { cache[k] = v; }, remove: k => { delete cache[k]; } }) };
   g.LockService = { getScriptLock: () => ({ tryLock: () => !g.mockLocked && (g.mockLocked = true), releaseLock() { g.mockLocked = false; } }) };
   g.Utilities = {
+    base64Decode: s => s, base64Encode: s => s, // จำลองไบต์ด้วยข้อความ base64 ตรงๆ
+    newBlob: (bytes, type, name) => ({ type, name, getBytes: () => bytes }),
     getUuid: () => 'uuid' + Math.random(),
     computeHmacSha256Signature: (v, k) => 'mock:' + v + ':' + k,
     base64EncodeWebSafe: s => s,
@@ -65,6 +68,24 @@
       const p = n => String(n).padStart(2, '0');
       const t = new Date(d.getTime() + 7 * 3600e3);
       return `${t.getUTCDate()}/${t.getUTCMonth() + 1}/${t.getUTCFullYear()} ${p(t.getUTCHours())}:${p(t.getUTCMinutes())}`;
+    },
+  };
+  const files = {}, folders = {};
+  g.mockFiles = files; g.mockFolders = folders;
+  const need = (o, id) => { if (!o[id]) throw new Error('No item with the given ID could be found.'); return o[id]; };
+  g.DriveApp = {
+    getFileById: id => need(files, id),
+    getFolderById: id => need(folders, id),
+    createFolder(name) {
+      const id = 'mockFolder' + String(Object.keys(folders).length).padStart(25, '0');
+      return (folders[id] = {
+        name, trashed: false, getId: () => id, isTrashed() { return this.trashed; },
+        createFile(blob) {
+          const f = 'mockFile' + String(Object.keys(files).length).padStart(25, '0');
+          return (files[f] = { name: blob.name, folder: id, trashed: false, getBlob: () => blob,
+            getUrl: () => `https://drive.google.com/file/d/${f}/view?usp=drivesdk`, setTrashed(t) { this.trashed = t; return this; } });
+        },
+      });
     },
   };
   g.ContentService = {

@@ -6,7 +6,7 @@
  */
 
 // เพิ่มเลขทุกครั้งที่แก้ไฟล์นี้ เปิดลิงก์ /exec จะเห็นเลขนี้ ใช้ตรวจว่า Deploy ตัวใหม่แล้วจริง
-var VERSION = 4;
+var VERSION = 5;
 
 var EVENT = {
   title: 'งานนมัสการปิดทองหลวงพ่อนิล ประจำปี ๒๕๗๐',
@@ -27,6 +27,7 @@ var SEAT_SHEET = 'ที่นั่ง';
 var BOOK_SHEET = 'รายการจอง';
 var CANCEL_SHEET = 'ยกเลิกแล้ว';
 var SUM_SHEET = 'สรุป';
+var SLIP_HEAD = 'สลิป'; // คอลัมน์ลิงก์สลิป หาจากชื่อหัว เพราะชีตที่ใช้อยู่แล้วอาจมีคอลัมน์ที่เจ้าของจดเพิ่มไว้ก่อน
 var FREE = 'ว่าง';
 var SOLD = 'ขายแล้ว';
 var ACTIVE = 'ใช้งาน';
@@ -56,6 +57,7 @@ function menuSetup() {
     return null;
   });
   if (busy) return ui.alert(busy.message);
+  slipFolder_(props_().getProperties()); // ให้ Google ขอสิทธิ์ Drive ตั้งแต่ตอนติดตั้ง
   if (!props_().getProperty('PIN') && !askPassword_(ui)) return;
   ui.alert('ติดตั้งเรียบร้อย (เวอร์ชัน ' + VERSION + ') ขั้นต่อไปคือ Deploy ตามคู่มือ ถ้าเคย Deploy แล้ว ให้ Deploy เป็นเวอร์ชันใหม่ที่ลิงก์เดิม');
 }
@@ -219,6 +221,8 @@ function api_(token, action, data) {
   var p = props_().getProperties();
   if (!p.PIN || token !== token_(p)) return fail_('AUTH', 'กรุณาเข้าสู่ระบบใหม่');
   if (action === 'state') return { ok: true, state: readState_() };
+  if (action === 'slip') return addSlip_(p, data || {});
+  if (action === 'slipView') return viewSlip_(data || {});
 
   var handlers = { save: save_, edit: edit_, release: release_ };
   if (!handlers.hasOwnProperty(action)) return fail_('BAD', 'ไม่รู้จักคำสั่งนี้');
@@ -346,6 +350,7 @@ function archiveCancelled_() {
     var line = bin.getLastRow() + 1;
     if (line > bin.getMaxRows()) bin.insertRowsAfter(line - 1, 200);
     books.sheet.getRange(i + 2, 1, 1, BOOK_HEAD.length).copyTo(bin.getRange(line, 1));
+    if (books.slip >= 0 && r[books.slip]) bin.getRange(line, slipCol_(bin)).setValue(r[books.slip]);
     // Google ไม่ให้ลบแถวข้อมูลแถวสุดท้ายที่เหลืออยู่ จึงเพิ่มแถวว่างก่อน
     if (books.sheet.getMaxRows() <= 2) books.sheet.insertRowsAfter(2, 200);
     books.sheet.deleteRow(i + 2);
@@ -355,6 +360,78 @@ function archiveCancelled_() {
 /* ---------- อ่านข้อมูล ---------- */
 
 /** สถานะในชีต "ที่นั่ง" เป็นตัวตัดสินว่าที่นั่งว่างหรือไม่ */
+/**
+ * แนบสลิปให้รายการที่บันทึกแล้ว แนบซ้ำ = แทนที่รูปเดิม
+ * ไฟล์อยู่ใน Drive ของเจ้าของแบบส่วนตัว แอดมินดูผ่าน viewSlip_ เท่านั้น ห้ามแชร์ไฟล์เป็นสาธารณะ
+ * สร้างไฟล์นอก lock เพราะช้า จะได้ไม่ทำให้แอดมินคนอื่นรอ
+ */
+function addSlip_(p, d) {
+  var data = String(d.image || '');
+  if (data.length > 4000000 || !/^\/9j\/[A-Za-z0-9+\/]+=*$/.test(data)) return fail_('BAD', 'ไฟล์สลิปต้องเป็นรูป JPEG ขนาดไม่เกิน 3 MB');
+  if (!findBooking_(d.id)) return fail_('GONE', 'ไม่พบรายการนี้ อาจถูกยกเลิกไปแล้ว');
+  var name = String(d.id) + ' ' + Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HHmm') + '.jpg';
+  var file = slipFolder_(p).createFile(Utilities.newBlob(Utilities.base64Decode(data), 'image/jpeg', name));
+  var res;
+  try {
+    res = withLock_(function () {
+      var found = findBooking_(d.id); // หาใหม่ อาจถูกยกเลิกหรือเลื่อนแถวระหว่างอัปโหลด
+      if (!found) return fail_('GONE', 'ไม่พบรายการนี้ อาจถูกยกเลิกไปแล้ว');
+      var cell = found.sheet.getRange(found.line, slipCol_(found.sheet));
+      var old = slipId_(cell.getValues()[0][0]);
+      cell.setValue(file.getUrl());
+      SpreadsheetApp.flush();
+      return { ok: true, id: found.id, old: old };
+    });
+  } finally {
+    if (!res || !res.ok) file.setTrashed(true);
+  }
+  if (res.old) {
+    try { DriveApp.getFileById(res.old).setTrashed(true); } catch (err) { /* ไฟล์เดิมถูกลบไปแล้ว */ }
+  }
+  delete res.old;
+  return res;
+}
+
+function viewSlip_(d) {
+  var t = table_(BOOK_SHEET);
+  var row = t.rows.filter(function (r) { return String(r[B.id]) === String(d.id); })[0];
+  var id = row && t.slip >= 0 && slipId_(row[t.slip]);
+  if (!id) return fail_('GONE', 'รายการนี้ไม่มีสลิป');
+  try {
+    return { ok: true, image: Utilities.base64Encode(DriveApp.getFileById(id).getBlob().getBytes()) };
+  } catch (err) {
+    return fail_('GONE', 'เปิดไฟล์สลิปไม่ได้ อาจถูกลบออกจาก Google Drive');
+  }
+}
+
+function slipId_(url) {
+  var m = /[-\w]{25,}/.exec(String(url));
+  return m ? m[0] : '';
+}
+
+/** โฟลเดอร์เก็บสลิป สร้างใหม่ให้ถ้ายังไม่มีหรือถูกลบ */
+function slipFolder_(p) {
+  if (p.SLIP_FOLDER) {
+    try {
+      var old = DriveApp.getFolderById(p.SLIP_FOLDER);
+      if (!old.isTrashed()) return old;
+    } catch (err) { /* ถูกลบถาวร */ }
+  }
+  var folder = DriveApp.createFolder('สลิปโอนเงิน ระบบลงที่นั่ง');
+  props_().setProperty('SLIP_FOLDER', folder.getId());
+  return folder;
+}
+
+/** เลขคอลัมน์สลิป ถ้ายังไม่มีให้เพิ่มทางขวาสุด */
+function slipCol_(sheet) {
+  var last = Math.max(sheet.getLastColumn(), BOOK_HEAD.length);
+  var at = sheet.getRange(1, 1, 1, last).getValues()[0].indexOf(SLIP_HEAD);
+  if (at >= 0) return at + 1;
+  if (last + 1 > sheet.getMaxColumns()) sheet.insertColumnAfter(last);
+  sheet.getRange(1, last + 1).setValue(SLIP_HEAD).setFontWeight('bold');
+  return last + 1;
+}
+
 function readState_() {
   var taken = {};
   var byBooking = {};
@@ -364,31 +441,34 @@ function readState_() {
     taken[String(r[S.id])] = b;
     if (b) (byBooking[b] = byBooking[b] || []).push(String(r[S.id]));
   });
-  var bookings = table_(BOOK_SHEET).rows.filter(function (r) {
+  var books = table_(BOOK_SHEET);
+  var bookings = books.rows.filter(function (r) {
     return byBooking[String(r[B.id])];
   }).map(function (r) {
     return {
       id: String(r[B.id]), time: time_(r[B.time]), name: String(r[B.name]), phone: String(r[B.phone]),
       note: String(r[B.note]), req: String(r[B.req]),
+      slip: books.slip >= 0 && !!r[books.slip],
       seats: sortIds_(byBooking[String(r[B.id])])
     };
   });
-  return { event: EVENT, zones: ZONES, taken: taken, bookings: bookings };
+  return { event: EVENT, zones: ZONES, slips: true, taken: taken, bookings: bookings };
 }
 
 function table_(name) {
   var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
   if (!sheet) throw new Error('ไม่พบชีต "' + name + '" กรุณาเลือกเมนู ระบบที่นั่ง > ติดตั้งระบบ');
   var head = name === SEAT_SHEET ? SEAT_HEAD : BOOK_HEAD;
-  var rows = sheet.getRange(1, 1, Math.max(sheet.getLastRow(), 1), head.length).getValues();
+  var rows = sheet.getRange(1, 1, Math.max(sheet.getLastRow(), 1), Math.max(sheet.getLastColumn(), head.length)).getValues();
+  var titles = rows.shift();
   // ถ้าคอลัมน์ถูกแทรกหรือสลับ ให้หยุดทันที ดีกว่าบันทึกผิดช่องโดยไม่มีใครรู้
-  rows.shift().forEach(function (title, i) {
-    if (title !== head[i]) {
-      throw new Error('ชีต "' + name + '" คอลัมน์ที่ ' + (i + 1) + ' ต้องเป็น "' + head[i] +
+  head.forEach(function (title, i) {
+    if (titles[i] !== title) {
+      throw new Error('ชีต "' + name + '" คอลัมน์ที่ ' + (i + 1) + ' ต้องเป็น "' + title +
         '" กรุณาแก้กลับ หรือเลือกเมนู ระบบที่นั่ง > ติดตั้งระบบ');
     }
   });
-  return { sheet: sheet, rows: rows };
+  return { sheet: sheet, rows: rows, slip: titles.indexOf(SLIP_HEAD) };
 }
 
 function findBooking_(id) {

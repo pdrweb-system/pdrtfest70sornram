@@ -33,6 +33,7 @@ label small{font-weight:400;color:var(--soft)}
 input,textarea{display:block;width:100%;min-height:48px;margin-top:4px;padding:10px 12px;font-size:16px;font-weight:400;border:1.5px solid #a99da0;border-radius:10px;background:#fff}
 .err{color:#b3141f;font-weight:600;margin-bottom:12px}
 .err:empty{display:none}
+input.sr{position:absolute;width:1px;height:1px;min-height:0;margin:0;padding:0;border:0;opacity:0}
 
 header{background:var(--maroon);color:#fff;padding:calc(10px + env(safe-area-inset-top,0px)) calc(16px + var(--sr)) 10px calc(16px + var(--sl));border-bottom:3px solid var(--gold);display:flex;align-items:center;gap:12px}
 header div{flex:1}
@@ -112,6 +113,13 @@ dialog h2{font-size:22px;line-height:1.25;margin-bottom:10px}
 .chips button{min-height:44px;min-width:64px;padding:0 10px;border:2px solid var(--z);color:var(--z);border-radius:9px;font-weight:600}
 .chips [aria-pressed=true]{background:#b3141f;border-color:#b3141f;color:#fff}
 .gap{margin-top:10px}
+.slip{margin-bottom:14px}
+.slip>b{font-weight:600}.slip small{color:var(--soft)}
+.slip .btn{display:grid;place-items:center;margin:4px 0 0;cursor:pointer}
+.slip .btn:focus-within{outline:3px solid #f2a900;outline-offset:2px}
+.slip .row{align-items:center;margin-top:4px}
+.slip img{width:64px;height:64px;object-fit:cover;border:1px solid var(--line);border-radius:8px}
+.big{display:block;max-width:100%;max-height:68dvh;margin:auto;border-radius:8px}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(150px + var(--safe));z-index:20;margin:auto;max-width:460px;background:#231317;color:#fff;border-radius:10px;padding:12px 14px;font-weight:500;pointer-events:none}
 #off{background:#ffe3a0;padding:6px 16px;font-size:14px;text-align:center}
 </style>
@@ -177,6 +185,11 @@ dialog h2{font-size:22px;line-height:1.25;margin-bottom:10px}
   <label>ชื่อผู้จอง<input id="name" maxlength="100" autocomplete="off"></label>
   <label>เบอร์โทร <small>(ไม่บังคับ)</small><input id="phone" type="tel" maxlength="30" autocomplete="off"></label>
   <label>หมายเหตุ <small>(ไม่บังคับ เช่น เวลาโอน ชื่อบัญชีที่โอน)</small><textarea id="note" rows="2" maxlength="300"></textarea></label>
+  <div class="slip" id="slipBox" hidden>
+    <b>สลิปโอนเงิน</b> <small id="slipNote"></small>
+    <label class="btn" id="slipPick">เลือกรูปสลิป<input class="sr" id="slipFile" type="file" accept="image/*"></label>
+    <div class="row" id="slipHas" hidden><img id="slipImg" alt="สลิปที่เลือก"><button type="button" class="btn" id="slipDel">เอารูปออก</button></div>
+  </div>
   <p class="err" id="formErr" role="alert"></p>
   <div class="row"><button type="button" class="btn" id="formBack">กลับ</button><button class="btn main" id="formSave">บันทึก</button></div>
 </form></dialog>
@@ -205,6 +218,8 @@ let picked = new Set(), seatEls = {}, miniEls = {};
 let editing = null;            // เลขที่จองที่กำลังแก้ไข, null = ลงใหม่
 let pending = null;            // คำขอบันทึกล่าสุด { key, req }
 let changes = 0, busy = false; // changes กันผลอ่านเก่ามาทับผลบันทึกใหม่
+let slip = '', slipTurn = 0;    // รูปสลิปที่เลือกในฟอร์ม (data URL ที่ย่อแล้ว)
+const uploads = {};             // สลิปที่กำลังส่งหรือส่งไม่สำเร็จ { เลขที่จอง: { image, busy, err } }
 let openId = null, drop = new Set();
 
 /* ---------- ติดต่อ Apps Script ---------- */
@@ -282,7 +297,8 @@ function apply(s) {
 function showLogin(msg = '') {
   changes++; // ทิ้งผลอ่านที่ยังค้างอยู่ ไม่อย่างนั้นผังจะเด้งกลับมาหลังออกจากระบบ
   token = ''; store.set('token', ''); state = null; picked.clear(); pending = null; start = 0;
-  $('form').close(); $('info').close();
+  $('form').close(); $('info').close(); setSlip('');
+  for (const id in uploads) delete uploads[id];
   $('app').hidden = $('dock').hidden = $('logout').hidden = true;
   $('login').hidden = false;
   $('who').textContent = 'สำหรับแอดมิน';
@@ -438,13 +454,82 @@ function openForm(b) {
   $('formTitle').textContent = b ? 'แก้ไขข้อมูล ' + b.id : 'ลงชื่อผู้จอง';
   if (b) { $('name').value = b.name; $('phone').value = b.phone; $('note').value = b.note; }
   $('formErr').textContent = '';
+  $('slipBox').hidden = !state.slips; // Code.gs ที่ Deploy อยู่ยังไม่รองรับ
+  if (b) setSlip('');
+  $('slipNote').textContent = b && b.slip ? '(มีแล้ว เลือกใหม่เพื่อเปลี่ยนรูป)' : '(ไม่บังคับ)';
   paintPick();
   $('form').showModal();
 }
 $('next').onclick = () => openForm();
 $('formBack').onclick = () => $('form').close();
 $('form').addEventListener('cancel', e => { if (busy) e.preventDefault(); });
-$('form').addEventListener('close', () => { if (editing) $('bookForm').reset(); editing = null; });
+$('form').addEventListener('close', () => { if (editing) { $('bookForm').reset(); setSlip(''); } editing = null; });
+
+/* ---------- สลิป ---------- */
+function setSlip(url) {
+  slipTurn++;
+  slip = url; $('slipFile').value = '';
+  $('slipPick').hidden = !!url; $('slipHas').hidden = !url;
+  if (url) $('slipImg').src = url; else $('slipImg').removeAttribute('src');
+}
+// ย่อรูปในเครื่องก่อนส่ง: ส่งเร็วบนเน็ตมือถือ และแปลงทุกชนิดเป็น JPEG
+async function shrink(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = el('canvas', { width: Math.max(1, Math.round(img.naturalWidth * k)), height: Math.max(1, Math.round(img.naturalHeight * k)) });
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', .8);
+  } finally { URL.revokeObjectURL(url); }
+}
+$('slipFile').onchange = async () => {
+  const f = $('slipFile').files[0], turn = ++slipTurn;
+  if (!f) return;
+  $('formErr').textContent = ''; $('formSave').disabled = true;
+  let url = '';
+  try { url = await shrink(f); } catch (e) {}
+  if (!busy) $('formSave').disabled = false;
+  if (turn !== slipTurn) return;
+  setSlip(url);
+  if (!url) $('formErr').textContent = 'เปิดไฟล์นี้ไม่ได้ กรุณาเลือกรูปภาพ หรือถ่ายภาพหน้าจอสลิปแล้วเลือกใหม่';
+};
+$('slipDel').onclick = () => setSlip('');
+// ส่งแยกหลังบันทึกการจอง: ถ้ารูปมีปัญหา ที่นั่งยังลงไว้แล้ว และระหว่างส่งยังทำงานอื่นต่อได้
+async function upload(id, image) {
+  const u = uploads[id] = { image, busy: true, err: '' };
+  paintSlip(id);
+  let r;
+  try { r = await call({ action: 'slip', token, data: { id, image: image.split(',')[1] } }); }
+  catch (e) { r = { message: 'อินเทอร์เน็ตมีปัญหา' }; }
+  if (uploads[id] !== u) return;
+  if (r.code === 'AUTH') return showLogin(r.message);
+  changes++;
+  u.busy = false; u.err = r.ok ? '' : r.message;
+  if (r.ok) { delete uploads[id]; if (bookings[id]) bookings[id].slip = true; }
+  if ($('info').open && openId === id && $('slipLine')) paintSlip(id);
+  else toast(r.ok ? 'แนบสลิปแล้ว ' + id : `แนบสลิป ${id} ไม่สำเร็จ เปิดรายการนี้เพื่อส่งอีกครั้ง`);
+}
+function paintSlip(id) {
+  const box = $('slipLine'), u = uploads[id], b = bookings[id];
+  if (!box || !b || openId !== id) return;
+  box.replaceChildren(...(u && u.busy ? [el('p', { role: 'status' }, 'กำลังแนบสลิป…')]
+    : u ? [el('p', { className: 'err', role: 'alert' }, 'บันทึกการจองแล้ว แต่แนบสลิปไม่สำเร็จ: ' + u.err),
+      el('div', { className: 'row' }, el('button', { className: 'btn', onclick: () => upload(id, u.image) }, 'ส่งสลิปอีกครั้ง'))]
+    : b.slip ? [el('div', { className: 'row gap' }, el('button', { className: 'btn', onclick: () => showSlip(id) }, 'ดูสลิป'))] : []));
+}
+async function showSlip(id) {
+  const body = el('div', {}, el('p', { role: 'status' }, 'กำลังเปิดสลิป…'));
+  $('infoBody').replaceChildren(el('div', {}, el('h2', {}, 'สลิป ' + id), body,
+    el('div', { className: 'row gap' }, el('button', { className: 'btn', onclick: () => bookings[id] ? showBooking(id) : $('info').close() }, 'กลับ'))));
+  let r;
+  try { r = await call({ action: 'slipView', token, data: { id } }); }
+  catch (e) { r = { message: 'เชื่อมต่อไม่ได้ กรุณาลองอีกครั้ง' }; }
+  if (r.code === 'AUTH') return showLogin(r.message);
+  body.replaceChildren(r.ok ? el('img', { className: 'big', alt: 'สลิปโอนเงินของ ' + id, src: 'data:image/jpeg;base64,' + r.image })
+    : el('p', { className: 'err', role: 'alert' }, r.message));
+}
 $('bookForm').onsubmit = async e => {
   e.preventDefault();
   if (busy) return;
@@ -468,15 +553,21 @@ $('bookForm').onsubmit = async e => {
     if ($('form').open) $('formErr').textContent = r.message;
     return;
   }
-  if (editing) { $('form').close(); toast('บันทึกการแก้ไขแล้ว'); showBooking(r.id); }
+  if (editing) {
+    const image = slip;
+    $('form').close(); toast('บันทึกการแก้ไขแล้ว'); showBooking(r.id);
+    if (image) upload(r.id, image);
+  }
   else saved(r.id);
 };
 function saved(id) {
+  const image = slip;
   pending = null;
   picked.clear(); start = 0;
-  $('bookForm').reset(); $('form').close();
+  $('bookForm').reset(); setSlip(''); $('form').close();
   paint();
   showBooking(id, true);
+  if (image) upload(id, image);
 }
 
 /* ---------- รายละเอียดการจอง ---------- */
@@ -490,6 +581,7 @@ function showBooking(id, fresh) {
     el('div', { className: 'pick' }, el('b', {}, describe(b.seats)), `${b.seats.length} ที่นั่ง ${baht(priceOf(b.seats))}`),
     ...[fresh && 'ชื่อ ' + b.name, b.phone && 'โทร ' + b.phone, b.note && 'หมายเหตุ ' + b.note].filter(Boolean).map(t => el('p', {}, t)),
     el('p', { className: 'dim' }, `${b.id} บันทึกเมื่อ ${b.time}`),
+    el('div', { id: 'slipLine' }),
     el('div', { className: 'row gap' }, el('button', { className: 'btn main', onclick: () => copy(msg) }, 'คัดลอกข้อความส่งลูกค้า')),
     fresh ? null : el('div', { className: 'row gap' },
       el('button', { className: 'btn', onclick: () => { $('info').close(); openForm(b); } }, 'แก้ไขข้อมูล'),
@@ -497,6 +589,7 @@ function showBooking(id, fresh) {
     el('div', { className: 'row gap' }, el('button', { className: 'btn', onclick: () => $('info').close() }, fresh ? 'เสร็จสิ้น' : 'ปิด'))));
   if (!$('info').open) $('info').showModal();
   $('info').scrollTop = 0;
+  paintSlip(id);
 }
 function showRelease(id) {
   const b = bookings[id];

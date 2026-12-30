@@ -16,6 +16,7 @@ Object.assign(gas.mockProps, { PIN: '123456', SECRET: 'test' });
 const books = () => gas.mockSheets['รายการจอง'].cells;
 
 // ตอบแบบเดียวกับเว็บแอปของ Apps Script: POST ได้ 302 ไปอีกโดเมนที่คืน JSON และไม่รองรับ OPTIONS
+let slipDown = false;
 let net = 'ok'; // offline = ต่อไม่ได้, lose = ทำงานแล้วแต่คำตอบหาย, private = Deploy แบบต้องล็อกอิน Google
 let apiUrl = '';
 const replies = [], servers = [];
@@ -34,6 +35,7 @@ async function start() {
       if (q.method !== 'POST') return r.writeHead(405).end();
       if (net === 'offline') return q.socket.destroy();
       if (net === 'private') return r.writeHead(302, { Location: echo + '/login' }).end();
+      if (slipDown && JSON.parse(body).action === 'slip') return q.socket.destroy();
       const out = gas.doPost({ postData: { contents: body } }).text;
       if (net === 'lose' && JSON.parse(body).action !== 'state') { net = 'ok'; return q.socket.destroy(); }
       r.writeHead(302, { ...cors, Location: echo + '/' + (replies.push(out) - 1) }).end();
@@ -129,6 +131,39 @@ async function main(browser) {
   await p.fill('#name', 'โพล'); net = 'lose';
   await p.click('#formSave'); await waitText('formErr', /ยังไม่ได้รับคำตอบ/);
   await refresh(); await p.waitForSelector('#info[open]'); await p.click('text=เสร็จสิ้น');
+
+  // สลิป (ไม่บังคับ): เลือก เอาออก ไฟล์ที่ไม่ใช่รูป ส่งไม่ผ่านแล้วส่งใหม่ ดูรูป และเปลี่ยนรูปในหน้าแก้ไข
+  const pic = await p.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = 1500; c.height = 3000;
+    const g = c.getContext('2d'); g.fillStyle = '#0b7a48'; g.fillRect(0, 0, 1500, 3000);
+    return c.toDataURL('image/png').split(',')[1];
+  });
+  const png = { name: 'slip.png', mimeType: 'image/png', buffer: Buffer.from(pic, 'base64') };
+  const slips = () => Object.values(gas.mockFiles).filter(f => !f.trashed);
+  assert.equal(slips().length, 0);
+  await seat('200-60'); await p.click('#next'); await p.fill('#name', 'มีสลิป');
+  await p.setInputFiles('#slipFile', { name: 'a.txt', mimeType: 'text/plain', buffer: Buffer.from('x') });
+  await waitText('formErr', /เปิดไฟล์นี้ไม่ได้/);
+  await p.setInputFiles('#slipFile', png); await p.waitForSelector('#slipHas:not([hidden])');
+  assert.equal(await text('#formErr'), '');
+  await p.click('#slipDel'); assert.equal(await p.isVisible('#slipPick'), true);
+  await p.setInputFiles('#slipFile', png); await p.waitForSelector('#slipHas:not([hidden])'); await shot('10-slip-form');
+  slipDown = true;
+  await p.click('#formSave'); await waitText('infoBody', /บันทึกการจองแล้ว แต่แนบสลิปไม่สำเร็จ/); await shot('11-slip-fail');
+  assert.equal(books().some(r => r[2] === 'มีสลิป'), true);
+  slipDown = false;
+  await p.click('text=ส่งสลิปอีกครั้ง'); await p.click('text=ดูสลิป'); await p.waitForSelector('img.big');
+  assert.deepEqual(await p.$eval('img.big', async i => { await i.decode(); return [i.naturalWidth, i.naturalHeight]; }), [800, 1600]);
+  await shot('12-slip-view');
+  assert.equal(slips().length, 1);
+  await p.click('text=กลับ >> visible=true'); await p.click('text=แก้ไขข้อมูล');
+  assert.match(await text('#slipNote'), /มีแล้ว/); assert.equal(await p.isVisible('#slipPick'), true);
+  await p.setInputFiles('#slipFile', png); await p.waitForSelector('#slipHas:not([hidden])'); await p.click('#formSave');
+  await p.waitForSelector('text=ดูสลิป'); await p.click('#info >> text=ปิด'); await infoClosed();
+  assert.equal(slips().length, 1); assert.equal(Object.keys(gas.mockFiles).length, 2);
+  // รูปต้องไม่ค้างไปติดรายการของคนถัดไป
+  await seat('200-61'); await p.click('#next'); assert.equal(await p.isVisible('#slipHas'), false); await p.click('#formBack');
+  await p.click('#clear');
 
   // ค้นหา แก้ไข คืนบางที่นั่ง ยกเลิกทั้งหมด
   await tab('list'); await shot('5-list');
