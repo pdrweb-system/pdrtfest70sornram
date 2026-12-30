@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>ระบบลงที่นั่ง</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light;--maroon:#6b0f1f;--gold:#f2c14e;--ink:#231317;--soft:#6a5a5e;--line:#d9d0d2;--bg:#fff;--sold:#e4dfe0;
+  --z500:#8a1226;--z300:#d01f4c;--z200:#1f55cf;--z100:#0b7a48;--z:var(--z500);
+  --safe:env(safe-area-inset-bottom,0px)}
+[data-z="500"]{--z:var(--z500)}[data-z="300"]{--z:var(--z300)}[data-z="200"]{--z:var(--z200)}[data-z="100"]{--z:var(--z100)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Anuphan,"Noto Sans Thai",Thonburi,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation;border:0;background:none;padding:0}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid #f2a900;outline-offset:2px}
+h1,h2,h3,p{margin:0}
+.btn{min-height:48px;padding:0 18px;border-radius:10px;font-weight:600;border:1.5px solid var(--line);background:#fff}
+.btn.main{background:var(--maroon);border-color:var(--maroon);color:#fff}
+.btn.danger{color:#b3141f;border-color:#dfa5aa}
+.row{display:flex;gap:10px}.row>.btn{flex:1}
+label{display:block;font-weight:600;margin-bottom:14px}
+label small{font-weight:400;color:var(--soft)}
+input,textarea{display:block;width:100%;min-height:48px;margin-top:4px;padding:10px 12px;font-size:16px;font-weight:400;border:1.5px solid #a99da0;border-radius:10px;background:#fff}
+.err{color:#b3141f;font-weight:600;margin-bottom:12px}
+.err:empty{display:none}
+
+header{background:var(--maroon);color:#fff;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px;border-bottom:3px solid var(--gold);display:flex;align-items:center;gap:12px}
+header div{flex:1}
+header h1{font-size:18px;line-height:1.3;color:#ffe3a0}
+header p{font-size:14px;line-height:1.35}
+header button{min-height:44px;padding:0 12px;border:1px solid #ffffff66;border-radius:10px;font-size:14px}
+
+#login{max-width:420px;margin:0 auto;padding:36px 20px}
+#login h2{font-size:26px;margin-bottom:18px}
+#login .btn{width:100%}
+
+main{max-width:1100px;margin:0 auto;padding:0 12px calc(170px + var(--safe))}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);margin:0 -12px;padding:10px 12px 8px;border-bottom:1px solid var(--line)}
+.zones{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.zones button{min-height:52px;border-radius:10px;border:2px solid var(--z);color:var(--z);font-weight:700;font-size:18px;line-height:1.15}
+.zones small{display:block;font-size:13px;font-weight:500}
+.zones [aria-pressed=true]{background:var(--z);color:#fff}
+.mode{display:grid;grid-template-columns:1fr 1fr;margin-top:8px;border-radius:10px;background:#eee8e9;padding:3px}
+.mode button{min-height:44px;border-radius:8px;font-weight:600;color:var(--soft)}
+.mode [aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 3px #0003}
+.range{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:8px;align-items:center}
+.range input{margin:0;min-height:44px}
+.range .btn{min-height:44px;background:var(--z);border-color:var(--z);color:#fff}
+.range p{grid-column:1/-1;font-size:14px;color:var(--soft)}
+.range p.on{color:var(--z);font-weight:600}
+.mini{display:grid;gap:2px;margin-top:8px;cursor:pointer}
+.mini div{display:flex;gap:1px}
+.mini i{flex:1;height:8px;border:1px solid var(--z);border-radius:1px}
+.mini i.sold{background:#8d8285;border-color:#8d8285}
+.mini i.sel{background:var(--z)}
+.mini i.aisle{flex:2;border:0}
+
+.block{margin-top:16px;scroll-margin-top:260px}
+.block h3{font-size:15px;font-weight:600;margin-bottom:6px}
+.block h3 span{color:var(--soft);font-weight:400}
+.seats{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.seat{height:48px;border:2px solid var(--z);border-radius:9px;font-size:18px;font-weight:700;line-height:1.1;background:#fff;overflow:hidden;padding:0 3px;scroll-margin:270px 0 180px}
+.seat small{display:block;font-size:13px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seat.sold{background:var(--sold);border-color:var(--sold);color:#574b4e;font-weight:500}
+.seat.sel{background:var(--z);color:#fff}
+.seat.start{outline:3px solid var(--gold);outline-offset:1px}
+@media(min-width:760px){.pair{display:grid;grid-template-columns:1fr 1fr;gap:44px}}
+
+.dock{position:fixed;inset:auto 0 0;z-index:10;background:#fff;box-shadow:0 -2px 14px #0002;padding-bottom:var(--safe)}
+.cart{display:flex;align-items:center;gap:10px;padding:10px 12px;max-width:1100px;margin:auto;border-bottom:1px solid var(--line)}
+.cart p{flex:1;font-size:14px;line-height:1.35}
+.cart b{display:block;font-size:18px}
+.cart span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+nav{display:grid;grid-template-columns:repeat(3,1fr);max-width:1100px;margin:auto}
+nav button{min-height:54px;font-weight:600;color:var(--soft);border-top:3px solid transparent}
+nav [aria-pressed=true]{color:var(--maroon);border-color:var(--maroon)}
+
+.search{position:sticky;top:0;background:#fff;padding:12px 0;z-index:4}
+.search input{margin:0}
+.item{display:block;width:100%;text-align:left;padding:12px 2px;border-bottom:1px solid var(--line)}
+.item b{font-size:17px}
+.item span{display:block;font-size:15px}
+.item .r{float:right;font-weight:600}
+.dim{color:var(--soft)}
+.empty{padding:40px 10px;text-align:center;color:var(--soft)}
+
+.total{padding:18px 0 6px}
+.total b{display:block;font-size:40px;line-height:1.1}
+.stage{background:var(--maroon);color:#ffe3a0;text-align:center;font-weight:600;border-radius:8px;padding:6px;margin-top:12px}
+.sumz{display:block;width:100%;text-align:left;padding:14px 0;border-bottom:1px solid var(--line)}
+.sumz>b{color:var(--z);font-size:18px}
+.sumz .r{float:right;font-weight:600}
+
+dialog{border:0;padding:0;color:inherit;width:100%;max-width:560px;max-height:92dvh;margin:auto auto 0;border-radius:18px 18px 0 0;overflow:auto;overscroll-behavior:contain}
+dialog::backdrop{background:#23131799}
+dialog>*{padding:20px 16px calc(16px + var(--safe))}
+dialog h2{font-size:22px;line-height:1.25;margin-bottom:10px}
+@media(min-width:760px){dialog{margin:auto;border-radius:18px}}
+.pick{background:#f6f1f2;border-radius:10px;padding:10px 12px;margin-bottom:14px}
+.pick b{font-size:20px;display:block}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px}
+.chips button{min-height:44px;min-width:64px;padding:0 10px;border:2px solid var(--z);color:var(--z);border-radius:9px;font-weight:600}
+.chips [aria-pressed=true]{background:#b3141f;border-color:#b3141f;color:#fff}
+.gap{margin-top:10px}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(150px + var(--safe));z-index:20;margin:auto;max-width:460px;background:#231317;color:#fff;border-radius:10px;padding:12px 14px;font-weight:500;pointer-events:none}
+#off{background:#ffe3a0;padding:6px 16px;font-size:14px;text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <div><h1 id="title">ระบบลงที่นั่ง</h1><p id="who">สำหรับแอดมิน</p></div>
+  <button id="logout" hidden>ออก</button>
+</header>
+<div id="off" role="status" hidden>เชื่อมต่อไม่ได้ ข้อมูลอาจไม่ล่าสุด</div>
+
+<form id="login" hidden>
+  <h2>เข้าสู่ระบบแอดมิน</h2>
+  <label>ชื่อแอดมิน <small>(บันทึกว่าใครเป็นคนลง)</small><input id="admin" autocomplete="nickname" maxlength="50" required></label>
+  <label>PIN<input id="pin" type="password" inputmode="numeric" autocomplete="current-password" required></label>
+  <p class="err" id="loginErr" role="alert"></p>
+  <button class="btn main">เข้าสู่ระบบ</button>
+</form>
+
+<main id="app" hidden>
+  <section id="v-map">
+    <div class="top" id="top">
+      <div class="zones" id="zones"></div>
+      <div class="mode">
+        <button id="m-one" aria-pressed="true">ทีละที่นั่ง</button>
+        <button id="m-range" aria-pressed="false">เลือกเป็นช่วง</button>
+      </div>
+      <form class="range" id="range" hidden>
+        <input id="from" inputmode="numeric" placeholder="จากเลข" aria-label="จากเลขที่นั่ง" autocomplete="off">
+        <input id="to" inputmode="numeric" placeholder="ถึงเลข" aria-label="ถึงเลขที่นั่ง" autocomplete="off">
+        <button class="btn">เลือก</button>
+        <p id="hint" role="status"></p>
+      </form>
+      <div class="mini" id="mini" aria-hidden="true"></div>
+    </div>
+    <div id="blocks"></div>
+  </section>
+  <section id="v-list" hidden>
+    <div class="search"><input id="q" type="search" placeholder="ค้นหาชื่อ เบอร์โทร หรือเลขที่นั่ง" aria-label="ค้นหารายการจอง" autocomplete="off"></div>
+    <div id="list"></div>
+  </section>
+  <section id="v-sum" hidden></section>
+</main>
+
+<div class="dock" id="dock" hidden>
+  <div class="cart" id="cart" hidden>
+    <p><b id="cartSum"></b><span id="cartSeats"></span></p>
+    <button class="btn" id="clear">ล้าง</button>
+    <button class="btn main" id="next">ลงชื่อ</button>
+  </div>
+  <nav id="nav">
+    <button data-v="map">ผังที่นั่ง</button><button data-v="list">รายการจอง</button><button data-v="sum">สรุป</button>
+  </nav>
+</div>
+
+<dialog id="form"><form id="bookForm">
+  <h2 id="formTitle">ลงชื่อผู้จอง</h2>
+  <div class="pick" id="formPick"></div>
+  <label>ชื่อผู้จอง<input id="name" maxlength="100" autocomplete="off"></label>
+  <label>เบอร์โทร <small>(ไม่บังคับ)</small><input id="phone" type="tel" maxlength="30" autocomplete="off"></label>
+  <label>หมายเหตุ <small>(ไม่บังคับ เช่น เวลาโอน ชื่อบัญชีที่โอน)</small><textarea id="note" rows="2" maxlength="300"></textarea></label>
+  <p class="err" id="formErr" role="alert"></p>
+  <div class="row"><button type="button" class="btn" id="formBack">กลับ</button><button class="btn main" id="formSave">บันทึก</button></div>
+</form></dialog>
+<dialog id="info"><div id="infoBody"></div></dialog>
+<div id="toast" role="status" hidden></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => {
+  const n = document.createElement(tag);
+  for (const k in props) k in n && k !== 'dataset' ? n[k] = props[k] : k === 'dataset' ? Object.assign(n.dataset, props[k]) : n.setAttribute(k, props[k]);
+  n.append(...kids.filter(k => k != null));
+  return n;
+};
+const store = {
+  get(k) { try { return localStorage.getItem('seat.' + k) || ''; } catch (e) { return ''; } },
+  set(k, v) { try { localStorage.setItem('seat.' + k, v); } catch (e) {} }
+};
+const baht = n => n.toLocaleString('en-US') + ' บาท';
+
+let token = store.get('token'), admin = store.get('admin');
+let state = null, bookings = {}, zone = '500', view = 'map', ranged = false, start = 0;
+let picked = new Set(), seatEls = {}, miniEls = {};
+let editing = null;            // เลขที่จองที่กำลังแก้ไข, null = ลงใหม่
+let pending = null;            // คำขอบันทึกล่าสุด { key, req }
+let changes = 0, busy = false; // changes กันผลอ่านเก่ามาทับผลบันทึกใหม่
+let openId = null, drop = new Set();
+
+/* ---------- ติดต่อเซิร์ฟเวอร์ ---------- */
+function run(fn, ...args) {
+  return new Promise((ok, bad) => {
+    const t = setTimeout(() => bad(new Error('timeout')), 45000);
+    google.script.run
+      .withSuccessHandler(r => { clearTimeout(t); r ? ok(r) : bad(new Error('empty')); })
+      .withFailureHandler(e => { clearTimeout(t); bad(e); })[fn](...args);
+  });
+}
+async function send(action, data) {
+  busy = true; changes++;
+  try {
+    const r = await run('api', token, action, { ...data, admin });
+    changes++;
+    $('off').hidden = true;
+    if (r.code === 'AUTH') { showLogin(r.message); return r; }
+    if (r.state) apply(r.state);
+    return r;
+  } catch (e) {
+    changes++;
+    return { ok: false, code: 'NET', message: 'ยังไม่ได้รับคำตอบจากระบบ ตรวจสอบอินเทอร์เน็ตแล้วกดอีกครั้ง' };
+  } finally { busy = false; }
+}
+let polling = false;
+async function poll() {
+  if (!token || busy || polling || document.hidden) return;
+  polling = true;
+  const at = changes;
+  try {
+    const r = await run('api', token, 'state');
+    if (at === changes) {
+      $('off').hidden = true;
+      if (r.code === 'AUTH') showLogin(r.message);
+      else if (r.ok) apply(r.state);
+    }
+  } catch (e) {
+    $('off').hidden = false;
+    if (!state) showLogin('เชื่อมต่อระบบไม่ได้ กรุณาลองใหม่');
+  } finally { polling = false; }
+}
+setInterval(poll, 20000);
+document.addEventListener('visibilitychange', poll);
+
+function apply(s) {
+  const first = !state;
+  state = s;
+  bookings = Object.fromEntries(s.bookings.map(b => [b.id, b]));
+  if (first) {
+    $('title').textContent = s.event.show;
+    $('login').hidden = true;
+    $('app').hidden = $('dock').hidden = $('logout').hidden = false;
+    $('who').textContent = 'แอดมิน: ' + admin;
+    drawZone(); go('map');
+  }
+  // บันทึกสำเร็จแล้วแต่คำตอบหายระหว่างทาง
+  const mine = pending && s.bookings.find(b => b.req === pending.req);
+  if (mine && !busy) return saved(mine.id);
+  const lost = [...picked].filter(id => id in s.taken);
+  if (lost.length && !(mine && busy)) {
+    lost.forEach(id => picked.delete(id));
+    const msg = 'มีคนลงที่นั่งนี้ไปแล้ว จึงเอาออกให้: ' + describe(lost);
+    if ($('form').open && !editing) {
+      $('formErr').textContent = msg;
+      if (!picked.size) $('form').close();
+    }
+    toast(msg);
+  }
+  if (start && zone + '-' + start in s.taken) start = 0;
+  paint();
+  if ($('form').open && !editing) paintPick();
+}
+
+/* ---------- เข้าสู่ระบบ ---------- */
+function showLogin(msg = '') {
+  token = ''; store.set('token', ''); state = null; picked.clear(); pending = null; start = 0;
+  $('form').close(); $('info').close();
+  $('app').hidden = $('dock').hidden = $('logout').hidden = true;
+  $('login').hidden = false;
+  $('who').textContent = 'สำหรับแอดมิน';
+  $('admin').value = admin; $('pin').value = '';
+  $('loginErr').textContent = msg;
+}
+$('login').onsubmit = async e => {
+  e.preventDefault();
+  const b = $('login').querySelector('.btn');
+  b.disabled = true; b.textContent = 'กำลังตรวจสอบ…'; $('loginErr').textContent = '';
+  try {
+    const r = await run('login', $('pin').value.trim());
+    if (r.ok) {
+      admin = $('admin').value.trim(); token = r.token;
+      store.set('admin', admin); store.set('token', token);
+      apply(r.state);
+    } else $('loginErr').textContent = r.message;
+  } catch (err) { $('loginErr').textContent = 'เชื่อมต่อระบบไม่ได้ กรุณาลองใหม่'; }
+  b.disabled = false; b.textContent = 'เข้าสู่ระบบ';
+};
+$('logout').onclick = () => showLogin();
+
+/* ---------- ผังที่นั่ง ---------- */
+const zoneOf = id => state.zones.find(z => z.id === id);
+const priceOf = ids => ids.reduce((t, id) => t + zoneOf(id.split('-')[0]).price, 0);
+const count = z => z.rows * z.perRow;
+const soldIn = z => Object.keys(state.taken).filter(id => id.startsWith(z.id + '-')).length;
+function sortIds(ids) {
+  const o = Object.fromEntries(state.zones.map((z, i) => [z.id, i]));
+  return [...ids].sort((a, b) => { a = a.split('-'); b = b.split('-'); return o[a[0]] - o[b[0]] || a[1] - b[1]; });
+}
+function describe(ids) {
+  const by = {};
+  sortIds(ids).forEach(id => { const [z, n] = id.split('-'); (by['z' + z] = by['z' + z] || []).push(+n); });
+  return Object.entries(by).map(([z, ns]) => {
+    const runs = [];
+    ns.forEach(n => { const r = runs[runs.length - 1]; r && r[1] === n - 1 ? r[1] = n : runs.push([n, n]); });
+    return 'โซน ' + z.slice(1) + ': ' + runs.map(r => r[0] === r[1] ? r[0] : r[0] + '–' + r[1]).join(', ');
+  }).join(' / ');
+}
+function miniMap(z, keep) {
+  const box = document.createDocumentFragment();
+  for (let r = 0; r < z.rows; r++) {
+    const line = el('div');
+    for (let i = 1; i <= z.perRow; i++) {
+      const id = z.id + '-' + (r * z.perRow + i), c = el('i');
+      if (keep) { c.dataset.id = id; keep[id] = c; }
+      else if (id in state.taken) c.className = 'sold';
+      line.append(c);
+      if (i === z.left) line.append(el('i', { className: 'aisle' }));
+    }
+    box.append(line);
+  }
+  return box;
+}
+function drawZone() {
+  const z = zoneOf(zone);
+  seatEls = {}; miniEls = {};
+  $('v-map').dataset.z = zone;
+  $('mini').replaceChildren(miniMap(z, miniEls));
+  $('blocks').replaceChildren(...Array.from({ length: z.rows }, (_, r) => {
+    const base = r * z.perRow;
+    const side = (name, a, b) => el('div', { className: 'block' },
+      el('h3', {}, `แถว ${r + 1} ${name} `, el('span', {}, `เลข ${a}–${b}`)),
+      el('div', { className: 'seats' }, ...Array.from({ length: b - a + 1 }, (_, i) => {
+        const id = zone + '-' + (a + i);
+        return seatEls[id] = el('button', { className: 'seat', dataset: { id } });
+      })));
+    return el('div', { className: 'pair' }, side('ฝั่งซ้าย', base + 1, base + z.left), side('ฝั่งขวา', base + z.left + 1, base + z.perRow));
+  }));
+}
+function paint() {
+  $('zones').replaceChildren(...state.zones.map(z => {
+    const free = count(z) - soldIn(z);
+    return el('button', { dataset: { z: z.id }, 'aria-pressed': z.id === zone, 'aria-label': `โซน ${z.id} บาท ว่าง ${free} ที่` },
+      z.id, el('small', {}, free ? 'ว่าง ' + free : 'เต็ม'));
+  }));
+  for (const id in seatEls) {
+    const b = seatEls[id], n = id.split('-')[1], sold = id in state.taken, sel = picked.has(id);
+    const who = sold ? (bookings[state.taken[id]] || { name: 'กันไว้' }).name : '';
+    b.className = 'seat' + (sold ? ' sold' : sel ? ' sel' : '') + (+n === start ? ' start' : '');
+    miniEls[id].className = sold ? 'sold' : sel ? 'sel' : '';
+    b.setAttribute('aria-pressed', sel);
+    b.setAttribute('aria-label', `ที่นั่ง ${n} ` + (sold ? 'ขายแล้ว ' + who : sel ? 'เลือกอยู่' : 'ว่าง'));
+    b.replaceChildren(n, ...(who ? [el('small', {}, who)] : []));
+  }
+  $('m-one').setAttribute('aria-pressed', !ranged);
+  $('m-range').setAttribute('aria-pressed', ranged);
+  $('range').hidden = !ranged;
+  $('hint').textContent = start ? `เริ่มที่ ${start} แล้ว แตะที่นั่งสุดท้าย` : 'แตะที่นั่งแรกแล้วแตะที่นั่งสุดท้าย หรือพิมพ์เลข';
+  $('hint').className = start ? 'on' : '';
+  $('cart').hidden = !picked.size || view !== 'map';
+  $('cartSum').textContent = `${picked.size} ที่นั่ง ${baht(priceOf([...picked]))}`;
+  $('cartSeats').textContent = describe(picked);
+  if (view === 'list') paintList();
+  if (view === 'sum') paintSum();
+}
+$('zones').onclick = e => { const b = e.target.closest('button'); if (b) openZone(b.dataset.z); };
+function openZone(id) {
+  if (id !== zone) { zone = id; start = 0; drawZone(); scrollTo(0, 0); }
+  paint();
+}
+$('m-one').onclick = () => { ranged = false; start = 0; paint(); };
+$('m-range').onclick = () => { ranged = true; start = 0; paint(); };
+$('mini').onclick = e => {
+  const id = e.target.dataset.id;
+  if (id) seatEls[id].scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+};
+$('blocks').onclick = e => {
+  const b = e.target.closest('.seat');
+  if (!b) return;
+  const id = b.dataset.id, n = +id.split('-')[1];
+  if (id in state.taken) {
+    const bid = state.taken[id];
+    return bookings[bid] ? showBooking(bid) : toast('ที่นั่งนี้ถูกกันไว้ใน Google Sheet');
+  }
+  if (!ranged || (!start && picked.has(id))) picked.has(id) ? picked.delete(id) : picked.add(id);
+  else if (!start) start = n;
+  else { if (pickRange(start, n)) start = 0; }
+  paint();
+};
+$('range').onsubmit = e => {
+  e.preventDefault();
+  const a = +$('from').value, b = +$('to').value, max = count(zoneOf(zone));
+  if (![a, b].every(n => Number.isInteger(n) && n >= 1 && n <= max)) return toast(`โซน ${zone} มีเลข 1–${max}`);
+  if (pickRange(a, b)) {
+    start = 0; $('from').value = $('to').value = ''; document.activeElement.blur();
+    paint();
+    seatEls[zone + '-' + Math.min(a, b)].scrollIntoView({ block: 'center' });
+  }
+};
+// เลือกทั้งช่วง ถ้ามีที่นั่งขายแล้วคั่นอยู่จะไม่เลือกให้ เพราะลูกค้าต้องการนั่งติดกัน
+function pickRange(a, b) {
+  if (a > b) [a, b] = [b, a];
+  const z = zoneOf(zone), ids = [];
+  for (let n = a; n <= b; n++) ids.push(zone + '-' + n);
+  const sold = ids.filter(id => id in state.taken);
+  if (sold.length) { toast(`เลือก ${a}–${b} ไม่ได้ มีที่นั่งขายแล้ว: ` + describe(sold).split(': ')[1]); return false; }
+  ids.forEach(id => picked.add(id));
+  const row = n => Math.ceil(n / z.perRow), left = n => (n - 1) % z.perRow < z.left;
+  if (row(a) !== row(b)) toast(`เลือก ${a}–${b} แล้ว แต่ช่วงนี้อยู่คนละแถว`);
+  else if (left(a) !== left(b)) toast(`เลือก ${a}–${b} แล้ว แต่มีทางเดินกลางคั่น`);
+  return true;
+}
+$('clear').onclick = () => { picked.clear(); start = 0; paint(); };
+
+/* ---------- ฟอร์มลงชื่อ / แก้ไข ---------- */
+function paintPick() {
+  const ids = editing ? bookings[editing].seats : [...picked];
+  $('formPick').replaceChildren(el('b', {}, `${ids.length} ที่นั่ง ${baht(priceOf(ids))}`), describe(ids));
+}
+function openForm(b) {
+  editing = b ? b.id : null;
+  $('formTitle').textContent = b ? 'แก้ไขข้อมูล ' + b.id : 'ลงชื่อผู้จอง';
+  if (b) { $('name').value = b.name; $('phone').value = b.phone; $('note').value = b.note; }
+  $('formErr').textContent = '';
+  paintPick();
+  $('form').showModal();
+}
+$('next').onclick = () => openForm();
+$('formBack').onclick = () => $('form').close();
+$('form').addEventListener('cancel', e => { if (busy) e.preventDefault(); });
+$('form').addEventListener('close', () => { if (editing) $('bookForm').reset(); editing = null; });
+$('bookForm').onsubmit = async e => {
+  e.preventDefault();
+  if (busy) return;
+  const d = { name: $('name').value.trim(), phone: $('phone').value.trim(), note: $('note').value.trim() };
+  if (!d.name) { $('formErr').textContent = 'กรุณาใส่ชื่อผู้จอง'; return $('name').focus(); }
+  $('formErr').textContent = '';
+  $('formSave').disabled = $('formBack').disabled = true; $('formSave').textContent = 'กำลังบันทึก…';
+  let r;
+  if (editing) r = await send('edit', { ...d, id: editing });
+  else {
+    d.seats = sortIds(picked);
+    // กดซ้ำด้วยข้อมูลเดิม = คำขอเดิม เซิร์ฟเวอร์จะไม่สร้างรายการซ้ำ
+    const key = JSON.stringify(d);
+    if (!pending || pending.key !== key) pending = { key, req: Date.now().toString(36) + Math.random().toString(36).slice(2) };
+    r = await send('save', { ...d, req: pending.req });
+  }
+  $('formSave').disabled = $('formBack').disabled = false; $('formSave').textContent = 'บันทึก';
+  if (r.code === 'AUTH') return;
+  if (!r.ok) {
+    if (r.code !== 'NET') pending = null;
+    if ($('form').open) $('formErr').textContent = r.message;
+    return;
+  }
+  if (editing) { $('form').close(); toast('บันทึกการแก้ไขแล้ว'); showBooking(r.id); }
+  else saved(r.id);
+};
+function saved(id) {
+  pending = null;
+  picked.clear(); start = 0;
+  $('bookForm').reset(); $('form').close();
+  paint();
+  showBooking(id, true);
+}
+
+/* ---------- รายละเอียดการจอง ---------- */
+function showBooking(id, fresh) {
+  const b = bookings[id];
+  if (!b) return;
+  openId = id; drop.clear();
+  const msg = `${state.event.show}\n${state.event.title}\n${state.event.place}\n\nยืนยันที่นั่ง คุณ${b.name}\n${describe(b.seats)}\nรวม ${b.seats.length} ที่นั่ง ${baht(priceOf(b.seats))}\nเลขที่จอง ${b.id}\nสอบถาม ${state.event.contact}`;
+  $('infoBody').replaceChildren(el('div', {},
+    el('h2', {}, fresh ? 'บันทึกแล้ว' : b.name),
+    el('div', { className: 'pick' }, el('b', {}, describe(b.seats)), `${b.seats.length} ที่นั่ง ${baht(priceOf(b.seats))}`),
+    ...[fresh && 'ชื่อ ' + b.name, b.phone && 'โทร ' + b.phone, b.note && 'หมายเหตุ ' + b.note].filter(Boolean).map(t => el('p', {}, t)),
+    el('p', { className: 'dim' }, `${b.id} ลงโดย ${b.admin || '-'} ${b.time}`),
+    el('div', { className: 'row gap' }, el('button', { className: 'btn main', onclick: () => copy(msg) }, 'คัดลอกข้อความส่งลูกค้า')),
+    fresh ? null : el('div', { className: 'row gap' },
+      el('button', { className: 'btn', onclick: () => { $('info').close(); openForm(b); } }, 'แก้ไขข้อมูล'),
+      el('button', { className: 'btn danger', onclick: () => showRelease(id) }, 'คืนที่นั่ง')),
+    el('div', { className: 'row gap' }, el('button', { className: 'btn', onclick: () => $('info').close() }, fresh ? 'เสร็จสิ้น' : 'ปิด'))));
+  if (!$('info').open) $('info').showModal();
+  $('info').scrollTop = 0;
+}
+function showRelease(id) {
+  const b = bookings[id];
+  if (!b) return $('info').close();
+  drop = new Set(b.seats.length === 1 ? b.seats : []);
+  const go = el('button', { className: 'btn danger' }), err = el('p', { className: 'err', role: 'alert' });
+  const all = el('button', { className: 'btn', onclick: () => { drop = new Set(drop.size === b.seats.length ? [] : b.seats); draw(); } });
+  const back = el('button', { className: 'btn', onclick: () => bookings[id] ? showBooking(id) : $('info').close() }, 'กลับ');
+  const chips = el('div', { className: 'chips' }, ...b.seats.map(s => el('button', {
+    dataset: { z: s.split('-')[0], id: s }, onclick: () => { drop.has(s) ? drop.delete(s) : drop.add(s); draw(); }
+  }, s.replace('-', ' เลข '))));
+  const draw = () => {
+    for (const c of chips.children) c.setAttribute('aria-pressed', drop.has(c.dataset.id));
+    go.textContent = drop.size === b.seats.length ? 'ยกเลิกการจองทั้งหมด' : `คืน ${drop.size} ที่นั่ง`;
+    go.disabled = !drop.size;
+    all.textContent = drop.size === b.seats.length ? 'ไม่เลือกเลย' : 'เลือกทั้งหมด';
+  };
+  go.onclick = async () => {
+    if (busy) return;
+    go.disabled = back.disabled = true; go.textContent = 'กำลังบันทึก…'; err.textContent = '';
+    const list = [...drop], r = await send('release', { id, seats: list });
+    back.disabled = false;
+    if (r.ok) { $('info').close(); toast('คืนที่นั่งแล้ว ' + describe(list)); }
+    else if (r.code !== 'AUTH') { draw(); err.textContent = r.message; }
+  };
+  draw();
+  $('infoBody').replaceChildren(el('div', {}, el('h2', {}, 'คืนที่นั่งของ ' + b.name),
+    el('p', {}, 'แตะที่นั่งที่ต้องการคืน ที่นั่งนั้นจะกลับมาว่างทันที'), chips, err,
+    b.seats.length > 1 ? el('div', { className: 'row' }, all) : null, el('div', { className: 'row gap' }, back, go)));
+}
+$('info').addEventListener('cancel', e => { if (busy) e.preventDefault(); });
+async function copy(text) {
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
+    const t = el('textarea', { value: text, readOnly: true });
+    $('infoBody').append(t); t.select();
+    try { ok = document.execCommand('copy'); } catch (e2) {}
+    if (ok) t.remove(); else t.rows = 9;
+  }
+  toast(ok ? 'คัดลอกแล้ว วางส่งใน LINE ได้เลย' : 'กดค้างที่ข้อความด้านล่างเพื่อคัดลอก');
+}
+
+/* ---------- รายการจอง / สรุป ---------- */
+function paintList() {
+  const q = $('q').value.trim().toLowerCase(), digits = q.replace(/\D/g, '');
+  const hit = b => !q || (b.name + ' ' + b.id + ' ' + b.note).toLowerCase().includes(q)
+    || (digits.length > 2 && b.phone.replace(/\D/g, '').includes(digits))
+    || b.seats.some(s => s === q || s.split('-')[1] === q);
+  const rows = state.bookings.filter(hit).reverse();
+  $('list').replaceChildren(...(rows.length ? rows.map(b => el('button', { className: 'item', dataset: { id: b.id } },
+    el('span', { className: 'r' }, baht(priceOf(b.seats))), el('b', {}, b.name), el('span', {}, describe(b.seats)),
+    el('span', { className: 'dim' }, [b.id, b.phone, b.time].filter(Boolean).join(' · '))))
+    : [el('p', { className: 'empty' }, q ? 'ไม่พบรายการที่ค้นหา' : 'ยังไม่มีรายการจอง เริ่มลงได้ที่ผังที่นั่ง')]));
+}
+$('q').oninput = paintList;
+$('list').onclick = e => { const b = e.target.closest('.item'); if (b) showBooking(b.dataset.id); };
+function paintSum() {
+  const all = state.bookings.flatMap(b => b.seats), total = state.zones.reduce((t, z) => t + count(z), 0);
+  const gone = Object.keys(state.taken).length;
+  $('v-sum').replaceChildren(
+    el('div', { className: 'total' }, 'ยอดเงินรวม', el('b', {}, baht(priceOf(all))),
+      `ขายแล้ว ${all.length} จาก ${total} ที่นั่ง เหลือ ${total - gone}` + (gone > all.length ? ` กันไว้ ${gone - all.length}` : '')),
+    el('div', { className: 'stage' }, 'เวที'),
+    ...state.zones.map(z => {
+      const mine = all.filter(id => id.startsWith(z.id + '-'));
+      const m = el('div', { className: 'mini' }); m.append(miniMap(z));
+      return el('button', { className: 'sumz', dataset: { z: z.id }, onclick: () => { go('map'); openZone(z.id); } },
+        el('span', { className: 'r' }, baht(priceOf(mine))), el('b', {}, 'โซน ' + z.id),
+        ` ขาย ${mine.length} ว่าง ${count(z) - soldIn(z)}`, m);
+    }));
+}
+function go(v) {
+  view = v;
+  for (const b of $('nav').children) b.setAttribute('aria-pressed', b.dataset.v === v);
+  for (const k of ['map', 'list', 'sum']) $('v-' + k).hidden = k !== v;
+  scrollTo(0, 0); paint();
+}
+$('nav').onclick = e => { const b = e.target.closest('button'); if (b) go(b.dataset.v); };
+
+let toastTimer;
+function toast(t) {
+  // ย้ายเข้าไปในหน้าต่างที่เปิดอยู่ ไม่อย่างนั้นจะถูกบัง
+  ([...document.querySelectorAll('dialog')].find(d => d.open) || document.body).append($('toast'));
+  $('toast').textContent = t; $('toast').hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, 4500);
+}
+for (const d of document.querySelectorAll('dialog')) d.addEventListener('close', () => { if (d.contains($('toast'))) document.body.append($('toast')); });
+
+token ? poll() : showLogin();
+}
+</script>
+</body>
+</html>

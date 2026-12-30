@@ -1,0 +1,387 @@
+/**
+ * ระบบลงที่นั่ง งานนมัสการปิดทองหลวงพ่อนิล ๒๕๗๐
+ * Google Apps Script ที่ผูกกับ Google Sheet (ส่วนขยาย > Apps Script)
+ *
+ * ข้อควรระวัง: ฟังก์ชันที่ชื่อไม่ลงท้ายด้วย _ ถูกเรียกจากหน้าเว็บได้ทุกคน
+ * ฟังก์ชันภายในจึงต้องลงท้ายด้วย _ เสมอ และเมนูต้องเรียก getUi() เป็นบรรทัดแรก
+ * (getUi() จะ error เมื่อถูกเรียกจากหน้าเว็บ)
+ */
+
+var EVENT = {
+  title: 'งานนมัสการปิดทองหลวงพ่อนิล ประจำปี ๒๕๗๐',
+  place: 'วัดปรีดาราม (ยายส้ม)',
+  show: 'คณะลิเก ศรราม น้ำเพชร',
+  contact: '081-995-9535'
+};
+
+// left = จำนวนที่นั่งฝั่งซ้ายของทางเดินกลาง ในแต่ละแถว
+var ZONES = [
+  { id: '500', price: 500, rows: 2, perRow: 25, left: 13 },
+  { id: '300', price: 300, rows: 4, perRow: 50, left: 25 },
+  { id: '200', price: 200, rows: 4, perRow: 50, left: 25 },
+  { id: '100', price: 100, rows: 4, perRow: 50, left: 25 }
+];
+
+var SEAT_SHEET = 'ที่นั่ง';
+var BOOK_SHEET = 'รายการจอง';
+var SUM_SHEET = 'สรุป';
+var FREE = 'ว่าง';
+var SOLD = 'ขายแล้ว';
+var ACTIVE = 'ใช้งาน';
+var CANCELLED = 'ยกเลิก';
+
+var SEAT_HEAD = ['รหัส', 'โซน', 'แถว', 'เลขที่นั่ง', 'ราคา', 'สถานะ', 'เลขที่จอง', 'ชื่อผู้จอง', 'เบอร์โทร', 'แอดมิน', 'เวลาบันทึก'];
+var BOOK_HEAD = ['เลขที่จอง', 'เวลาบันทึก', 'ชื่อผู้จอง', 'เบอร์โทร', 'ที่นั่ง', 'จำนวน', 'ยอดเงิน', 'หมายเหตุ', 'แอดมิน', 'สถานะ', 'แก้ไขล่าสุด', 'รหัสคำขอ'];
+// ตำแหน่งคอลัมน์ (เริ่มที่ 0)
+var S = { id: 0, status: 5, booking: 6 };
+var B = { id: 0, time: 1, name: 2, phone: 3, seats: 4, count: 5, amount: 6, note: 7, admin: 8, status: 9, edited: 10, req: 11 };
+
+/* ---------- เมนูใน Google Sheet ---------- */
+
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('ระบบที่นั่ง')
+    .addItem('ติดตั้งระบบ', 'menuSetup')
+    .addItem('เปลี่ยน PIN แอดมิน', 'menuChangePin')
+    .addToUi();
+}
+
+function menuSetup() {
+  var ui = SpreadsheetApp.getUi();
+  setupSheets_();
+  if (!props_().getProperty('PIN') && !askPin_(ui)) return;
+  ui.alert('ติดตั้งเรียบร้อย ขั้นต่อไปคือทำให้ใช้งานได้จริง (Deploy) ตามคู่มือ');
+}
+
+function menuChangePin() {
+  var ui = SpreadsheetApp.getUi();
+  if (askPin_(ui)) ui.alert('เปลี่ยน PIN แล้ว แอดมินทุกเครื่องต้องเข้าสู่ระบบใหม่');
+}
+
+function askPin_(ui) {
+  var res = ui.prompt('ตั้ง PIN แอดมิน', 'ตัวเลขอย่างน้อย 6 หลัก', ui.ButtonSet.OK_CANCEL);
+  if (res.getSelectedButton() !== ui.Button.OK) return false;
+  var pin = res.getResponseText().trim();
+  if (!/^\d{6,}$/.test(pin)) {
+    ui.alert('PIN ต้องเป็นตัวเลขอย่างน้อย 6 หลัก กรุณาลองใหม่จากเมนู "เปลี่ยน PIN แอดมิน"');
+    return false;
+  }
+  props_().setProperty('PIN', pin);
+  if (!props_().getProperty('SECRET')) props_().setProperty('SECRET', Utilities.getUuid() + Utilities.getUuid());
+  return true;
+}
+
+/** สร้างชีตที่ยังไม่มี ไม่ลบหรือเขียนทับชีตเดิม */
+function setupSheets_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  ss.setSpreadsheetTimeZone('Asia/Bangkok');
+
+  if (!ss.getSheetByName(SEAT_SHEET)) {
+    var rows = [];
+    ZONES.forEach(function (z) {
+      for (var n = 1; n <= z.rows * z.perRow; n++) {
+        rows.push([z.id + '-' + n, z.price, Math.ceil(n / z.perRow), n, z.price, FREE, '', '', '', '', '']);
+      }
+    });
+    var seat = ss.insertSheet(SEAT_SHEET);
+    seat.getRange(1, 1, rows.length + 1, 1).setNumberFormat('@'); // กันรหัส 500-1 กลายเป็นวันที่
+    seat.getRange(1, 9, rows.length + 1, 1).setNumberFormat('@');
+    seat.getRange(1, 1, 1, SEAT_HEAD.length).setValues([SEAT_HEAD]);
+    seat.getRange(2, 1, rows.length, SEAT_HEAD.length).setValues(rows);
+    seat.getRange(2, 11, rows.length, 1).setNumberFormat('d/M/yyyy HH:mm');
+    styleHead_(seat, SEAT_HEAD.length);
+  }
+
+  if (!ss.getSheetByName(BOOK_SHEET)) {
+    var book = ss.insertSheet(BOOK_SHEET);
+    book.getRange(1, 1, 1, BOOK_HEAD.length).setValues([BOOK_HEAD]);
+    book.setColumnWidth(B.seats + 1, 260);
+    book.hideColumns(B.req + 1);
+    styleHead_(book, BOOK_HEAD.length);
+  }
+
+  if (!ss.getSheetByName(SUM_SHEET)) {
+    var sum = ss.insertSheet(SUM_SHEET);
+    var q = "'" + SEAT_SHEET + "'!";
+    var out = [['โซน', 'ที่นั่งทั้งหมด', 'ขายแล้ว', 'กันไว้', 'คงเหลือ', 'ยอดเงิน']];
+    ZONES.forEach(function (z, i) {
+      var r = i + 2;
+      var zone = q + 'B:B,A' + r;
+      out.push([
+        z.price,
+        '=COUNTIFS(' + zone + ')',
+        '=COUNTIFS(' + zone + ',' + q + 'G:G,"<>",' + q + 'F:F,"<>' + FREE + '")',
+        '=COUNTIFS(' + zone + ',' + q + 'F:F,"<>",' + q + 'F:F,"<>' + FREE + '")-C' + r,
+        '=B' + r + '-C' + r + '-D' + r,
+        '=C' + r + '*A' + r
+      ]);
+    });
+    var last = ZONES.length + 1;
+    out.push(['รวม'].concat(['B', 'C', 'D', 'E', 'F'].map(function (c) {
+      return '=SUM(' + c + '2:' + c + last + ')';
+    })));
+    sum.getRange(1, 1, out.length, 6).setValues(out);
+    sum.getRange(2, 6, out.length - 1, 1).setNumberFormat('#,##0');
+    styleHead_(sum, 6);
+  }
+}
+
+function styleHead_(sheet, cols) {
+  sheet.setFrozenRows(1);
+  sheet.getRange(1, 1, 1, cols).setFontWeight('bold').setBackground('#6b0f1f').setFontColor('#ffffff');
+}
+
+/* ---------- หน้าเว็บ ---------- */
+
+function doGet() {
+  return HtmlService.createHtmlOutputFromFile('Index')
+    .setTitle('ระบบลงที่นั่ง')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover');
+}
+
+/** เข้าสู่ระบบด้วย PIN คืน token ซึ่งใช้ได้จนกว่าจะเปลี่ยน PIN */
+function login(pin) {
+  var real = props_().getProperty('PIN');
+  if (!real) return fail_('SETUP', 'ยังไม่ได้ติดตั้งระบบ: เปิด Google Sheet แล้วเลือกเมนู ระบบที่นั่ง > ติดตั้งระบบ');
+  var cache = CacheService.getScriptCache();
+  var tries = Number(cache.get('loginFails') || 0);
+  if (tries >= 15) return fail_('LOCKED', 'ใส่ PIN ผิดหลายครั้ง กรุณารอ 10 นาทีแล้วลองใหม่');
+  if (String(pin) !== real) {
+    cache.put('loginFails', String(tries + 1), 600);
+    return fail_('PIN', 'PIN ไม่ถูกต้อง');
+  }
+  return { ok: true, token: token_(), state: readState_() };
+}
+
+/** จุดเดียวที่หน้าเว็บใช้อ่าน/เขียนข้อมูล ทุกคำสั่งต้องมี token */
+function api(token, action, data) {
+  if (!props_().getProperty('PIN') || token !== token_()) return fail_('AUTH', 'กรุณาเข้าสู่ระบบใหม่');
+  if (action === 'state') return { ok: true, state: readState_() };
+
+  var handlers = { save: save_, edit: edit_, release: release_ };
+  if (!handlers.hasOwnProperty(action)) return fail_('BAD', 'ไม่รู้จักคำสั่งนี้');
+
+  // ล็อกให้บันทึกทีละคน กันแอดมินสองคนลงที่นั่งเดียวกัน
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) return fail_('BUSY', 'ระบบกำลังบันทึกรายการอื่น กรุณาลองอีกครั้ง');
+  try {
+    var res = handlers[action](data || {});
+    SpreadsheetApp.flush();
+    res.state = readState_();
+    return res;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* ---------- คำสั่งบันทึก ---------- */
+
+function save_(d) {
+  var req = clean_(d.req, 60);
+  var name = clean_(d.name, 100);
+  var phone = clean_(d.phone, 30);
+  var note = clean_(d.note, 300);
+  var admin = clean_(d.admin, 50);
+  if (!req || !name) return fail_('BAD', 'กรุณาใส่ชื่อผู้จอง');
+
+  var books = table_(BOOK_SHEET);
+  // เน็ตหลุดแล้วกดบันทึกซ้ำ: คืนรายการเดิม ไม่สร้างซ้ำ
+  var same = books.rows.filter(function (r) { return String(r[B.req]) === req; })[0];
+  if (same) return { ok: true, id: String(same[B.id]) };
+
+  var seats = table_(SEAT_SHEET);
+  var index = indexSeats_(seats.rows);
+  var ids = uniqueIds_(d.seats);
+  if (!ids.length) return fail_('BAD', 'ยังไม่ได้เลือกที่นั่ง');
+  if (ids.some(function (id) { return !index.hasOwnProperty(id); })) return fail_('BAD', 'มีเลขที่นั่งที่ไม่อยู่ในผัง');
+  var taken = ids.filter(function (id) { return isTaken_(seats.rows[index[id]]); });
+  if (taken.length) return fail_('TAKEN', 'มีคนลงที่นั่งนี้ไปแล้ว: ' + describe_(taken));
+
+  var id = nextId_(books.rows, seats.rows);
+  var now = new Date();
+  ids.forEach(function (sid) {
+    seats.sheet.getRange(index[sid] + 2, S.status + 1, 1, 6)
+      .setValues([[SOLD, id, text_(name), text_(phone), text_(admin), now]]);
+  });
+  var row = [];
+  row[B.id] = id; row[B.time] = now; row[B.name] = text_(name); row[B.phone] = text_(phone);
+  row[B.seats] = describe_(ids); row[B.count] = ids.length; row[B.amount] = amount_(ids);
+  row[B.note] = text_(note); row[B.admin] = text_(admin); row[B.status] = ACTIVE;
+  row[B.edited] = ''; row[B.req] = text_(req);
+  books.sheet.getRange(books.rows.length + 2, 1, 1, row.length).setValues([row]);
+  return { ok: true, id: id };
+}
+
+function edit_(d) {
+  var name = clean_(d.name, 100);
+  if (!name) return fail_('BAD', 'กรุณาใส่ชื่อผู้จอง');
+  var found = findBooking_(d.id);
+  if (!found) return fail_('GONE', 'ไม่พบรายการนี้ อาจถูกยกเลิกไปแล้ว');
+  var phone = clean_(d.phone, 30);
+  found.sheet.getRange(found.line, B.name + 1, 1, 2).setValues([[text_(name), text_(phone)]]);
+  found.sheet.getRange(found.line, B.note + 1).setValue(text_(clean_(d.note, 300)));
+  found.sheet.getRange(found.line, B.edited + 1).setValue(stamp_(d.admin, 'แก้ไขข้อมูล'));
+  var seats = table_(SEAT_SHEET);
+  seats.rows.forEach(function (r, i) {
+    if (isTaken_(r) && String(r[S.booking]) === found.id) {
+      seats.sheet.getRange(i + 2, S.booking + 2, 1, 2).setValues([[text_(name), text_(phone)]]);
+    }
+  });
+  return { ok: true, id: found.id };
+}
+
+/** คืนที่นั่งบางส่วนหรือทั้งหมดของรายการ รายการที่คืนหมดจะเปลี่ยนสถานะเป็นยกเลิก (ไม่ลบแถว) */
+function release_(d) {
+  var found = findBooking_(d.id);
+  if (!found) return fail_('GONE', 'ไม่พบรายการนี้ อาจถูกยกเลิกไปแล้ว');
+  var seats = table_(SEAT_SHEET);
+  var index = indexSeats_(seats.rows);
+  var own = Object.keys(index).filter(function (id) {
+    var r = seats.rows[index[id]];
+    return isTaken_(r) && String(r[S.booking]) === found.id;
+  });
+  var drop = uniqueIds_(d.seats);
+  if (!drop.length || drop.some(function (id) { return own.indexOf(id) < 0; })) {
+    return fail_('GONE', 'ที่นั่งในรายการนี้เปลี่ยนไปแล้ว กรุณาตรวจสอบอีกครั้ง');
+  }
+  drop.forEach(function (id) {
+    seats.sheet.getRange(index[id] + 2, S.status + 1, 1, 6).setValues([[FREE, '', '', '', '', '']]);
+  });
+  var left = own.filter(function (id) { return drop.indexOf(id) < 0; });
+  if (left.length) {
+    found.sheet.getRange(found.line, B.seats + 1, 1, 3).setValues([[describe_(left), left.length, amount_(left)]]);
+  } else {
+    found.sheet.getRange(found.line, B.status + 1).setValue(CANCELLED);
+  }
+  found.sheet.getRange(found.line, B.edited + 1).setValue(stamp_(d.admin, 'คืนที่นั่ง ' + describe_(drop)));
+  return { ok: true, id: found.id };
+}
+
+/* ---------- อ่านข้อมูล ---------- */
+
+/** สถานะในชีต "ที่นั่ง" เป็นตัวตัดสินว่าที่นั่งว่างหรือไม่ */
+function readState_() {
+  var taken = {};
+  var byBooking = {};
+  table_(SEAT_SHEET).rows.forEach(function (r) {
+    if (!r[S.id] || !isTaken_(r)) return;
+    var b = String(r[S.booking] || '');
+    taken[String(r[S.id])] = b;
+    if (b) (byBooking[b] = byBooking[b] || []).push(String(r[S.id]));
+  });
+  var bookings = table_(BOOK_SHEET).rows.filter(function (r) {
+    return byBooking[String(r[B.id])];
+  }).map(function (r) {
+    return {
+      id: String(r[B.id]), time: time_(r[B.time]), name: String(r[B.name]), phone: String(r[B.phone]),
+      note: String(r[B.note]), admin: String(r[B.admin]), req: String(r[B.req]),
+      seats: sortIds_(byBooking[String(r[B.id])])
+    };
+  });
+  return { event: EVENT, zones: ZONES, taken: taken, bookings: bookings };
+}
+
+function table_(name) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
+  if (!sheet) throw new Error('ไม่พบชีต "' + name + '" กรุณาเลือกเมนู ระบบที่นั่ง > ติดตั้งระบบ');
+  var last = sheet.getLastRow();
+  var cols = name === SEAT_SHEET ? SEAT_HEAD.length : BOOK_HEAD.length;
+  return { sheet: sheet, rows: last > 1 ? sheet.getRange(2, 1, last - 1, cols).getValues() : [] };
+}
+
+function findBooking_(id) {
+  var t = table_(BOOK_SHEET);
+  for (var i = 0; i < t.rows.length; i++) {
+    if (String(t.rows[i][B.id]) === String(id) && t.rows[i][B.status] !== CANCELLED) {
+      return { sheet: t.sheet, line: i + 2, id: String(id) };
+    }
+  }
+  return null;
+}
+
+/* ---------- ตัวช่วย ---------- */
+
+function props_() { return PropertiesService.getScriptProperties(); }
+function fail_(code, message) { return { ok: false, code: code, message: message }; }
+
+function token_() {
+  return Utilities.base64EncodeWebSafe(
+    Utilities.computeHmacSha256Signature(props_().getProperty('PIN'), props_().getProperty('SECRET')));
+}
+
+function isTaken_(row) {
+  var s = String(row[S.status]).trim();
+  return s !== '' && s !== FREE;
+}
+
+function indexSeats_(rows) {
+  var map = {};
+  rows.forEach(function (r, i) { if (r[S.id]) map[String(r[S.id])] = i; });
+  return map;
+}
+
+function uniqueIds_(list) {
+  var seen = {};
+  return sortIds_((Array.isArray(list) ? list : []).map(String).filter(function (id) {
+    if (seen[id]) return false;
+    return (seen[id] = true);
+  }));
+}
+
+function sortIds_(ids) {
+  var order = {};
+  ZONES.forEach(function (z, i) { order[z.id] = i; });
+  return ids.slice().sort(function (a, b) {
+    var x = a.split('-'), y = b.split('-');
+    return (order[x[0]] - order[y[0]]) || (x[1] - y[1]);
+  });
+}
+
+function amount_(ids) {
+  var price = {};
+  ZONES.forEach(function (z) { price[z.id] = z.price; });
+  return ids.reduce(function (sum, id) { return sum + price[id.split('-')[0]]; }, 0);
+}
+
+/** ['300-45','300-46','300-50'] => 'โซน 300: 45-46, 50' */
+function describe_(ids) {
+  return ZONES.map(function (z) {
+    var nums = sortIds_(ids).filter(function (id) { return id.split('-')[0] === z.id; })
+      .map(function (id) { return Number(id.split('-')[1]); });
+    if (!nums.length) return '';
+    var runs = [];
+    nums.forEach(function (n) {
+      var r = runs[runs.length - 1];
+      if (r && r[1] === n - 1) r[1] = n; else runs.push([n, n]);
+    });
+    return 'โซน ' + z.id + ': ' + runs.map(function (r) {
+      return r[0] === r[1] ? r[0] : r[0] + '-' + r[1];
+    }).join(', ');
+  }).filter(String).join(' / ');
+}
+
+function nextId_(bookRows, seatRows) {
+  var max = 0;
+  function look(v) {
+    var m = /^B(\d+)$/.exec(String(v));
+    if (m) max = Math.max(max, Number(m[1]));
+  }
+  bookRows.forEach(function (r) { look(r[B.id]); });
+  seatRows.forEach(function (r) { look(r[S.booking]); });
+  return 'B' + ('000' + (max + 1)).slice(-Math.max(4, String(max + 1).length));
+}
+
+function clean_(v, max) {
+  return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max);
+}
+
+/** ' นำหน้า = ให้ Sheet เก็บเป็นข้อความ (เบอร์โทรไม่เสียเลข 0 และไม่กลายเป็นสูตร) */
+function text_(v) { return v === '' ? '' : "'" + v; }
+
+function time_(v) {
+  return Object.prototype.toString.call(v) === '[object Date]'
+    ? Utilities.formatDate(v, 'Asia/Bangkok', 'd/M/yyyy HH:mm') : String(v);
+}
+
+function stamp_(admin, what) {
+  return text_(time_(new Date()) + ' ' + what + ' โดย ' + (clean_(admin, 50) || '-'));
+}
