@@ -7,7 +7,9 @@
 เจ้าของ repo สั่งไว้ว่า เมื่องานเสร็จให้เปิด PR แล้ว merge เข้า `main` ได้เลย ไม่ต้องถามก่อน
 
 1. `node dev/test.js` และ `node dev/ui-test.js` ต้องผ่านทั้งคู่ ถ้าเพิ่มหรือแก้ความสามารถ ให้เพิ่มการทดสอบด้วย
-2. เปิด PR เข้า `main` แล้ว squash merge
+2. เปิด PR เข้า `main` รอให้ check บน GitHub ผ่าน แล้ว merge ด้วย `git push origin HEAD:main` GitHub จะขึ้นว่า PR ถูก merge เอง
+   - ไม่ใช้ปุ่มหรือ API merge ของ GitHub เพื่อให้ commit เป็นชื่อของผู้ทำงาน ไม่ผูกกับบัญชีเจ้าของ
+   - ถ้า `main` มี commit ใหม่กว่า ให้ merge `main` เข้า branch แล้วทดสอบใหม่ก่อน ห้าม force push `main`
 3. ถ้าทดสอบไม่ผ่าน มี conflict หรือ check บน GitHub ไม่ผ่าน อย่า merge ให้แจ้งเจ้าของ
 
 ## ผลของการ merge
