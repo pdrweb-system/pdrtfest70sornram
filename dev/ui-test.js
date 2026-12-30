@@ -63,10 +63,11 @@ async function main(browser) {
 
   // เข้าสู่ระบบ
   await p.goto(url);
-  await p.fill('#admin', 'เอ'); await p.fill('#pin', '111111'); await p.click('#login .btn');
-  await waitText('loginErr', /PIN ไม่ถูกต้อง/);
+  assert.equal(await p.locator('#login input').count(), 1); // ช่องรหัสผ่านช่องเดียว
+  await p.fill('#password', '111111'); await p.click('#login .btn');
+  await waitText('loginErr', /รหัสผ่านไม่ถูกต้อง/); await shot('0-login');
   net = 'private'; await p.click('#login .btn'); await waitText('loginErr', /Anyone/); net = 'ok';
-  await p.fill('#pin', '123456'); await p.click('#login .btn');
+  await p.fill('#password', '123456'); await p.click('#login .btn');
   await p.waitForSelector('#app:not([hidden])');
 
   // ทีละที่นั่ง
@@ -105,7 +106,7 @@ async function main(browser) {
   const rows = books().length;
   await p.click('#formSave'); await p.waitForSelector('#info[open]');
   assert.equal(books().length, rows);
-  assert.deepEqual(books()[rows - 1].slice(2, 9), ['<b>ทดสอบ</b>', '0815550199', 'โซน 500: 1 / โซน 300: 10-15, 24-26', 10, 3200, '', 'เอ']);
+  assert.deepEqual(books()[rows - 1].slice(2, 9), ['<b>ทดสอบ</b>', '0815550199', 'โซน 500: 1 / โซน 300: 10-15, 24-26', 10, 3200, '', 'ใช้งาน']);
   assert.equal(await p.isVisible('#form'), false);
   assert.doesNotMatch(await p.innerText('#infoBody'), /null|undefined/);
   await shot('4-saved');
@@ -146,7 +147,7 @@ async function main(browser) {
 
   // ยอดเงินบนหน้าจอต้องตรงกับชีต
   await tab('sum'); await shot('7-summary');
-  const total = books().slice(1).filter(r => r[9] === 'ใช้งาน').reduce((t, r) => t + r[6], 0);
+  const total = books().slice(1).filter(r => r[8] === 'ใช้งาน').reduce((t, r) => t + r[6], 0);
   assert.equal(await text('.total b'), total.toLocaleString('en-US') + ' บาท');
 
   // ไม่มีหน้าไหนล้นจอแนวนอน
@@ -165,21 +166,21 @@ async function main(browser) {
   assert.equal(await p.isVisible('#app'), false);
   assert.equal(await p.isVisible('#login'), true);
 
-  // เปลี่ยน PIN แล้วเครื่องที่ค้างอยู่ต้องเข้าใหม่
-  await p.fill('#pin', '123456'); await p.click('#login .btn'); await p.waitForSelector('#app:not([hidden])');
+  // เปลี่ยนรหัสผ่านแล้วเครื่องที่ค้างอยู่ต้องเข้าใหม่
+  await p.fill('#password', '123456'); await p.click('#login .btn'); await p.waitForSelector('#app:not([hidden])');
   gas.mockProps.PIN = '222222'; await refresh();
   await p.waitForSelector('#login:not([hidden])');
   gas.mockProps.PIN = '123456';
-  await p.fill('#pin', '123456'); await p.click('#login .btn'); await p.waitForSelector('#app:not([hidden])');
+  await p.fill('#password', '123456'); await p.click('#login .btn'); await p.waitForSelector('#app:not([hidden])');
 
-  // เปิดใหม่ตอนเน็ตหลุด: บอกสถานะ แล้วกลับมาใช้ต่อได้โดยไม่ต้องใส่ PIN ซ้ำ
+  // เปิดใหม่ตอนเน็ตหลุด: บอกสถานะ แล้วกลับมาใช้ต่อได้โดยไม่ต้องใส่รหัสผ่านซ้ำ
   net = 'offline';
   await p.reload(); await waitText('off', /กำลังลองใหม่/); await shot('9-offline');
   net = 'ok'; await refresh();
   await p.waitForSelector('#app:not([hidden])');
   assert.equal(await p.isVisible('#off'), false);
 
-  // ยังไม่ได้ใส่ลิงก์ Apps Script: บอกวิธี ไม่ใช่หน้าใส่ PIN ที่กดแล้วไม่ได้ผล
+  // ยังไม่ได้ใส่ลิงก์ Apps Script: บอกวิธี ไม่ใช่หน้าใส่รหัสผ่านที่กดแล้วไม่ได้ผล
   for (apiUrl of ['', 'https://script.google.com/macros/s/x/dev']) {
     await p.reload();
     assert.equal(await p.isVisible('#setup'), true);
@@ -191,7 +192,7 @@ async function main(browser) {
   try {
     execFileSync(process.execPath, [path.join(__dirname, 'build-demo.js'), demo]);
     await p.goto('file://' + demo);
-    await p.fill('#admin', 'เอ'); await p.fill('#pin', '123456'); await p.click('#login .btn');
+    await p.fill('#password', '123456'); await p.click('#login .btn');
     await seat('500-1'); await p.click('#next'); await p.fill('#name', 'ลอง'); await p.click('#formSave');
     await p.waitForSelector('#info[open]');
     assert.equal(await p.isVisible('#demo'), false);

@@ -5,6 +5,8 @@
   Sheet.prototype = {
     getLastRow() { return this.cells.length; },
     getMaxRows() { return this.max; },
+    getLastColumn() { return Math.max(0, ...this.cells.map(r => r.length)); },
+    deleteColumn(c) { this.cells.forEach(r => r.splice(c - 1, 1)); },
     insertRowsAfter(at, n) { this.max += n; },
     setFrozenRows() {}, hideColumns() {}, setColumnWidth() {},
     getRange(r, c, nr = 1, nc = 1) {
@@ -35,7 +37,7 @@
       getSheetByName: n => sheets[n] || null,
       insertSheet: n => (sheets[n] = new Sheet()),
     }),
-    getUi() { throw new Error('Cannot call SpreadsheetApp.getUi() from this context.'); },
+    getUi: () => g.mockUi,
     flush() {},
   };
   g.PropertiesService = { getScriptProperties: () => ({
@@ -46,6 +48,7 @@
   g.CacheService = { getScriptCache: () => ({ get: k => cache[k] ?? null, put: (k, v) => { cache[k] = v; }, remove: k => { delete cache[k]; } }) };
   g.LockService = { getScriptLock: () => ({ tryLock: () => !g.mockLocked && (g.mockLocked = true), releaseLock() { g.mockLocked = false; } }) };
   g.Utilities = {
+    getUuid: () => 'uuid' + Math.random(),
     computeHmacSha256Signature: (v, k) => 'mock:' + v + ':' + k,
     base64EncodeWebSafe: s => s,
     formatDate(d) {

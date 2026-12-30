@@ -28,47 +28,53 @@ var SOLD = 'ขายแล้ว';
 var ACTIVE = 'ใช้งาน';
 var CANCELLED = 'ยกเลิก';
 
-var SEAT_HEAD = ['รหัส', 'โซน', 'แถว', 'เลขที่นั่ง', 'ราคา', 'สถานะ', 'เลขที่จอง', 'ชื่อผู้จอง', 'เบอร์โทร', 'แอดมิน', 'เวลาบันทึก'];
-var BOOK_HEAD = ['เลขที่จอง', 'เวลาบันทึก', 'ชื่อผู้จอง', 'เบอร์โทร', 'ที่นั่ง', 'จำนวน', 'ยอดเงิน', 'หมายเหตุ', 'แอดมิน', 'สถานะ', 'แก้ไขล่าสุด', 'รหัสคำขอ'];
+var SEAT_HEAD = ['รหัส', 'โซน', 'แถว', 'เลขที่นั่ง', 'ราคา', 'สถานะ', 'เลขที่จอง', 'ชื่อผู้จอง', 'เบอร์โทร', 'เวลาบันทึก'];
+var BOOK_HEAD = ['เลขที่จอง', 'เวลาบันทึก', 'ชื่อผู้จอง', 'เบอร์โทร', 'ที่นั่ง', 'จำนวน', 'ยอดเงิน', 'หมายเหตุ', 'สถานะ', 'แก้ไขล่าสุด', 'รหัสคำขอ'];
 // ตำแหน่งคอลัมน์ (เริ่มที่ 0)
 var S = { id: 0, status: 5, booking: 6 };
-var B = { id: 0, time: 1, name: 2, phone: 3, seats: 4, count: 5, amount: 6, note: 7, admin: 8, status: 9, edited: 10, req: 11 };
+var B = { id: 0, time: 1, name: 2, phone: 3, seats: 4, count: 5, amount: 6, note: 7, status: 8, edited: 9, req: 10 };
 
 /* ---------- เมนูใน Google Sheet ---------- */
 
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('ระบบที่นั่ง')
     .addItem('ติดตั้งระบบ', 'menuSetup')
-    .addItem('เปลี่ยน PIN แอดมิน', 'menuChangePin')
+    .addItem('เปลี่ยนรหัสผ่าน', 'menuChangePassword')
     .addToUi();
 }
 
 function menuSetup() {
   var ui = SpreadsheetApp.getUi();
   setupSheets_();
-  if (!props_().getProperty('PIN') && !askPin_(ui)) return;
+  if (!props_().getProperty('PIN') && !askPassword_(ui)) return;
   ui.alert('ติดตั้งเรียบร้อย ขั้นต่อไปคือ Deploy เป็นเว็บแอป แล้วนำลิงก์ /exec ไปใส่ใน index.html ตามคู่มือ');
 }
 
-function menuChangePin() {
+function menuChangePassword() {
   var ui = SpreadsheetApp.getUi();
-  if (askPin_(ui)) ui.alert('เปลี่ยน PIN แล้ว แอดมินทุกเครื่องต้องเข้าสู่ระบบใหม่');
+  if (askPassword_(ui)) ui.alert('เปลี่ยนรหัสผ่านแล้ว ทุกเครื่องต้องเข้าสู่ระบบใหม่');
 }
 
-function askPin_(ui) {
-  var res = ui.prompt('ตั้ง PIN แอดมิน', 'ตัวเลขอย่างน้อย 6 หลัก แนะนำ 8 หลักขึ้นไป', ui.ButtonSet.OK_CANCEL);
+function askPassword_(ui) {
+  var res = ui.prompt('ตั้งรหัสผ่าน', 'อย่างน้อย 6 ตัว ใช้ตัวเลขหรือตัวอักษรก็ได้ แอดมินทุกคนใช้รหัสเดียวกัน', ui.ButtonSet.OK_CANCEL);
   if (res.getSelectedButton() !== ui.Button.OK) return false;
-  var pin = res.getResponseText().trim();
-  if (!/^\d{6,}$/.test(pin)) {
-    ui.alert('PIN ต้องเป็นตัวเลขอย่างน้อย 6 หลัก กรุณาลองใหม่จากเมนู "เปลี่ยน PIN แอดมิน"');
+  var password = res.getResponseText().trim();
+  if (isWeak_(password)) {
+    ui.alert('รหัสผ่านต้องยาวอย่างน้อย 6 ตัว และไม่ใช่เลขเรียงหรือตัวซ้ำ เช่น 123456 กรุณาลองใหม่จากเมนู "เปลี่ยนรหัสผ่าน"');
     return false;
   }
-  props_().setProperty('PIN', pin);
+  props_().setProperty('PIN', password); // ชื่อ PIN มาจากเวอร์ชันแรก คงไว้เพื่อให้ระบบที่ติดตั้งแล้วใช้ต่อได้
   if (!props_().getProperty('SECRET')) props_().setProperty('SECRET', Utilities.getUuid() + Utilities.getUuid());
   return true;
 }
 
-/** สร้างชีตที่ยังไม่มี ไม่ลบหรือเขียนทับชีตเดิม */
+/** ใครก็เปิดหน้าเว็บได้ จึงไม่รับรหัสที่คนเดาเป็นอันดับแรก */
+function isWeak_(password) {
+  return password.length < 6 || /^(.)\1+$/.test(password) ||
+    '01234567890'.indexOf(password) >= 0 || '09876543210'.indexOf(password) >= 0;
+}
+
+/** สร้างชีตที่ยังไม่มี เรียกซ้ำได้ ข้อมูลการจองเดิมไม่หาย */
 function setupSheets_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   ss.setSpreadsheetTimeZone('Asia/Bangkok');
@@ -77,14 +83,14 @@ function setupSheets_() {
     var rows = [];
     ZONES.forEach(function (z) {
       for (var n = 1; n <= z.rows * z.perRow; n++) {
-        rows.push([z.id + '-' + n, z.price, Math.ceil(n / z.perRow), n, z.price, FREE, '', '', '', '', '']);
+        rows.push([z.id + '-' + n, z.price, Math.ceil(n / z.perRow), n, z.price, FREE, '', '', '', '']);
       }
     });
     var seat = ss.insertSheet(SEAT_SHEET);
     seat.getRange(1, 1, rows.length + 1, 1).setNumberFormat('@'); // กันรหัส 500-1 กลายเป็นวันที่
     seat.getRange(1, 1, 1, SEAT_HEAD.length).setValues([SEAT_HEAD]);
     seat.getRange(2, 1, rows.length, SEAT_HEAD.length).setValues(rows);
-    seat.getRange(2, 11, rows.length, 1).setNumberFormat('d/M/yyyy HH:mm');
+    seat.getRange(2, SEAT_HEAD.length, rows.length, 1).setNumberFormat('d/M/yyyy HH:mm');
     styleHead_(seat, SEAT_HEAD.length);
   }
 
@@ -120,6 +126,13 @@ function setupSheets_() {
     sum.getRange(2, 6, out.length - 1, 1).setNumberFormat('#,##0');
     styleHead_(sum, 6);
   }
+
+  // เวอร์ชันแรกมีคอลัมน์ "แอดมิน" ซึ่งเลิกใช้แล้ว
+  [SEAT_SHEET, BOOK_SHEET].forEach(function (name) {
+    var sheet = ss.getSheetByName(name);
+    var at = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].indexOf('แอดมิน');
+    if (at >= 0) sheet.deleteColumn(at + 1);
+  });
 }
 
 function styleHead_(sheet, cols) {
@@ -146,21 +159,21 @@ function doPost(e) {
   return ContentService.createTextOutput(JSON.stringify(res)).setMimeType(ContentService.MimeType.JSON);
 }
 
-/** เข้าสู่ระบบด้วย PIN คืน token ซึ่งใช้ได้จนกว่าจะเปลี่ยน PIN */
+/** เข้าสู่ระบบด้วยรหัสผ่าน (ส่งมาในชื่อ pin) คืน token ซึ่งใช้ได้จนกว่าจะเปลี่ยนรหัส */
 function login_(pin) {
   var p = props_().getProperties();
   if (!p.PIN) return fail_('SETUP', 'ยังไม่ได้ติดตั้งระบบ: เปิด Google Sheet แล้วเลือกเมนู ระบบที่นั่ง > ติดตั้งระบบ');
-  // ลิงก์ API เป็นสาธารณะ จึงตรวจ PIN ทีละคำขอ ไม่ให้ยิงเดาพร้อมกันหลายคำขอเพื่อหลบการนับ
+  // ลิงก์ API เป็นสาธารณะ จึงตรวจรหัสผ่านทีละคำขอ ไม่ให้ยิงเดาพร้อมกันหลายคำขอเพื่อหลบการนับ
   var bad = withLock_(function () {
     var cache = CacheService.getScriptCache();
     var tries = Number(cache.get('loginFails') || 0);
-    if (tries >= 10) return fail_('LOCKED', 'ใส่ PIN ผิดหลายครั้ง กรุณารอ 15 นาทีแล้วลองใหม่');
+    if (tries >= 10) return fail_('LOCKED', 'ใส่รหัสผ่านผิดหลายครั้ง กรุณารอ 15 นาทีแล้วลองใหม่');
     if (String(pin) === p.PIN) {
       cache.remove('loginFails');
       return null;
     }
     cache.put('loginFails', String(tries + 1), 900);
-    return fail_('PIN', 'PIN ไม่ถูกต้อง');
+    return fail_('PIN', 'รหัสผ่านไม่ถูกต้อง');
   });
   return bad || { ok: true, token: token_(p), state: readState_() };
 }
@@ -201,7 +214,6 @@ function save_(d) {
   var name = clean_(d.name, 100);
   var phone = clean_(d.phone, 30);
   var note = clean_(d.note, 300);
-  var admin = clean_(d.admin, 50);
   if (!req || !name) return fail_('BAD', 'กรุณาใส่ชื่อผู้จอง');
 
   var books = table_(BOOK_SHEET);
@@ -224,13 +236,13 @@ function save_(d) {
   var id = nextId_(books.rows, seats.rows);
   var now = new Date();
   ids.forEach(function (sid) {
-    seats.sheet.getRange(index[sid] + 2, S.status + 1, 1, 6)
-      .setValues([[SOLD, id, text_(name), text_(phone), text_(admin), now]]);
+    seats.sheet.getRange(index[sid] + 2, S.status + 1, 1, 5)
+      .setValues([[SOLD, id, text_(name), text_(phone), now]]);
   });
   var row = [];
   row[B.id] = id; row[B.time] = now; row[B.name] = text_(name); row[B.phone] = text_(phone);
   row[B.seats] = describe_(ids); row[B.count] = ids.length; row[B.amount] = amount_(ids);
-  row[B.note] = text_(note); row[B.admin] = text_(admin); row[B.status] = ACTIVE;
+  row[B.note] = text_(note); row[B.status] = ACTIVE;
   row[B.edited] = ''; row[B.req] = text_(req);
   books.sheet.getRange(line, 1, 1, row.length).setValues([row]);
   return { ok: true, id: id };
@@ -244,7 +256,7 @@ function edit_(d) {
   var phone = clean_(d.phone, 30);
   found.sheet.getRange(found.line, B.name + 1, 1, 2).setValues([[text_(name), text_(phone)]]);
   found.sheet.getRange(found.line, B.note + 1).setValue(text_(clean_(d.note, 300)));
-  found.sheet.getRange(found.line, B.edited + 1).setValue(stamp_(d.admin, 'แก้ไขข้อมูล'));
+  found.sheet.getRange(found.line, B.edited + 1).setValue(stamp_('แก้ไขข้อมูล'));
   var seats = table_(SEAT_SHEET);
   seats.rows.forEach(function (r, i) {
     if (isTaken_(r) && String(r[S.booking]) === found.id) {
@@ -269,7 +281,7 @@ function release_(d) {
     return fail_('GONE', 'ที่นั่งในรายการนี้เปลี่ยนไปแล้ว กรุณาตรวจสอบอีกครั้ง');
   }
   drop.forEach(function (id) {
-    seats.sheet.getRange(index[id] + 2, S.status + 1, 1, 6).setValues([[FREE, '', '', '', '', '']]);
+    seats.sheet.getRange(index[id] + 2, S.status + 1, 1, 5).setValues([[FREE, '', '', '', '']]);
   });
   var left = own.filter(function (id) { return drop.indexOf(id) < 0; });
   if (left.length) {
@@ -277,7 +289,7 @@ function release_(d) {
   } else {
     found.sheet.getRange(found.line, B.status + 1).setValue(CANCELLED);
   }
-  found.sheet.getRange(found.line, B.edited + 1).setValue(stamp_(d.admin, 'คืนที่นั่ง ' + describe_(drop)));
+  found.sheet.getRange(found.line, B.edited + 1).setValue(stamp_('คืนที่นั่ง ' + describe_(drop)));
   return { ok: true, id: found.id };
 }
 
@@ -298,7 +310,7 @@ function readState_() {
   }).map(function (r) {
     return {
       id: String(r[B.id]), time: time_(r[B.time]), name: String(r[B.name]), phone: String(r[B.phone]),
-      note: String(r[B.note]), admin: String(r[B.admin]), req: String(r[B.req]),
+      note: String(r[B.note]), req: String(r[B.req]),
       seats: sortIds_(byBooking[String(r[B.id])])
     };
   });
@@ -308,9 +320,16 @@ function readState_() {
 function table_(name) {
   var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
   if (!sheet) throw new Error('ไม่พบชีต "' + name + '" กรุณาเลือกเมนู ระบบที่นั่ง > ติดตั้งระบบ');
-  var last = sheet.getLastRow();
-  var cols = name === SEAT_SHEET ? SEAT_HEAD.length : BOOK_HEAD.length;
-  return { sheet: sheet, rows: last > 1 ? sheet.getRange(2, 1, last - 1, cols).getValues() : [] };
+  var head = name === SEAT_SHEET ? SEAT_HEAD : BOOK_HEAD;
+  var rows = sheet.getRange(1, 1, Math.max(sheet.getLastRow(), 1), head.length).getValues();
+  // ถ้าคอลัมน์ถูกแทรกหรือสลับ ให้หยุดทันที ดีกว่าบันทึกผิดช่องโดยไม่มีใครรู้
+  rows.shift().forEach(function (title, i) {
+    if (title !== head[i]) {
+      throw new Error('ชีต "' + name + '" คอลัมน์ที่ ' + (i + 1) + ' ต้องเป็น "' + head[i] +
+        '" กรุณาแก้กลับ หรือเลือกเมนู ระบบที่นั่ง > ติดตั้งระบบ');
+    }
+  });
+  return { sheet: sheet, rows: rows };
 }
 
 function findBooking_(id) {
@@ -406,6 +425,6 @@ function time_(v) {
     ? Utilities.formatDate(v, 'Asia/Bangkok', 'd/M/yyyy HH:mm') : String(v);
 }
 
-function stamp_(admin, what) {
-  return text_(time_(new Date()) + ' ' + what + ' โดย ' + (clean_(admin, 50) || '-'));
+function stamp_(what) {
+  return text_(time_(new Date()) + ' ' + what);
 }

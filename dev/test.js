@@ -16,21 +16,30 @@ const login = pin => post({ action: 'login', pin });
 assert.equal(login('123456').code, 'SETUP');
 assert.equal(post({ action: 'state' }).code, 'AUTH');
 assert.match(c.doGet().text, /พร้อมใช้งาน/);
-c.setupSheets_();
+
+// ติดตั้งและตั้งรหัสผ่านจากเมนูในชีต
+let typed, alerts = [];
+c.mockUi = {
+  ButtonSet: {}, Button: { OK: 'ok' }, alert: m => alerts.push(m),
+  prompt: () => ({ getSelectedButton: () => (typed === null ? 'cancel' : 'ok'), getResponseText: () => typed }),
+};
+typed = null; c.menuSetup();
+typed = '123456'; c.menuSetup();
+assert.equal(login('123456').code, 'SETUP');
+assert.match(alerts.join(), /^รหัสผ่านต้องยาวอย่างน้อย 6 ตัว/);
+typed = ' test-secret '; c.menuSetup();
+assert.match(alerts.pop(), /ติดตั้งเรียบร้อย/);
 const seats = c.mockSheets['ที่นั่ง'].cells, books = c.mockSheets['รายการจอง'].cells;
 assert.equal(seats.length, 651);
-c.mockProps.PIN = '123456'; c.mockProps.SECRET = 's';
 assert.equal(login('000000').code, 'PIN');
-const { token } = login('123456');
+const { token } = login('test-secret');
 const call = (action, data) => post({ action, token, data });
 for (const action of ['state', 'save', 'edit', 'release', 'x']) assert.equal(post({ action, token: 'x', data: {} }).code, 'AUTH');
 assert.equal(call('hasOwnProperty').code, 'BAD');
 assert.equal(JSON.parse(c.doPost({ postData: { contents: 'ไม่ใช่ JSON' } }).text).code, 'ERROR');
 assert.equal(JSON.parse(c.doPost({}).text).code, 'ERROR');
-assert.throws(() => c.menuSetup());
-assert.throws(() => c.menuChangePin());
 
-let r = call('save', { req: 'r1', name: '=HYPER()', phone: '0812345678', admin: 'เอ', seats: ['300-46', '300-45', '500-1', '300-45'] });
+let r = call('save', { req: 'r1', name: '=HYPER()', phone: '0812345678', seats: ['300-46', '300-45', '500-1', '300-45'] });
 assert.equal(r.id, 'B0001');
 assert.deepEqual(books[1].slice(4, 7), ['โซน 500: 1 / โซน 300: 45-46', 3, 1100]);
 assert.equal(books[1][3], '0812345678');
@@ -46,7 +55,7 @@ assert.equal(call('save', { req: 'r4', name: 'ข', seats: ['200-201'] }).code, 
 assert.equal(call('save', { req: 'r4', name: 'ข', seats: [] }).code, 'BAD');
 assert.equal(call('save', { req: 'r4', name: ' ', seats: ['200-1'] }).code, 'BAD');
 // แก้ไข
-call('edit', { id: 'B0001', name: 'สมชาย', phone: '0999', note: 'n', admin: 'บี' });
+call('edit', { id: 'B0001', name: 'สมชาย', phone: '0999', note: 'n' });
 assert.equal(books[1][2], 'สมชาย');
 assert.deepEqual(seats[1].slice(5, 9), ['ขายแล้ว', 'B0001', 'สมชาย', '0999']);
 // คืนที่นั่งของคนอื่นไม่ได้ / คืนบางส่วน / คืนทั้งหมด
@@ -54,7 +63,7 @@ assert.equal(call('release', { id: 'B0001', seats: ['200-45'] }).code, 'GONE');
 call('release', { id: 'B0001', seats: ['300-45'] });
 assert.deepEqual(books[1].slice(4, 7), ['โซน 500: 1 / โซน 300: 46', 2, 800]);
 r = call('release', { id: 'B0001', seats: ['300-46', '500-1'] });
-assert.equal(books[1][9], 'ยกเลิก');
+assert.equal(books[1][8], 'ยกเลิก');
 assert.deepEqual(r.state.taken, { '200-45': 'B0002' });
 assert.equal(call('release', { id: 'B0001', seats: ['500-1'] }).code, 'GONE');
 // กันที่นั่งเองในชีต และเรียงแถวใหม่ได้
@@ -67,7 +76,7 @@ assert.equal(seats[1][0], '100-200'); assert.equal(seats[1][6], 'B0003');
 // โควตา: อ่านค่าที่ตั้งไว้แค่ครั้งเดียวต่อคำสั่ง
 c.mockPropCalls = 0; call('state'); assert.equal(c.mockPropCalls, 1);
 // ชีตรายการจองเต็ม 1,000 แถว ต้องเพิ่มแถวเองได้
-while (books.length < 1000) books.push(['B0001', '', 'เก่า', '', '', 1, 100, '', '', 'ยกเลิก', '', 'x']);
+while (books.length < 1000) books.push(['B0001', '', 'เก่า', '', '', 1, 100, '', 'ยกเลิก', '', 'x']);
 assert.equal(call('save', { req: 'r7', name: 'ง', seats: ['100-1'] }).id, 'B0004');
 assert.equal(books[1000][0], 'B0004');
 // ชีตหาย: แอดมินต้องเห็นสาเหตุจริง และต้องไม่มีอะไรถูกบันทึก
@@ -77,10 +86,30 @@ assert.equal(r.code, 'ERROR'); assert.match(r.message, /ไม่พบชีต
 c.mockSheets['รายการจอง'] = kept;
 assert.equal(call('state').state.taken['100-2'], undefined);
 assert.equal(call('save', { req: 'r8', name: 'จ', seats: ['100-2'] }).id, 'B0005');
-// ใส่ PIN ผิด: เข้าได้สำเร็จแล้วเริ่มนับใหม่ ผิดครบ 10 ครั้งถูกล็อก แต่คนที่เข้าอยู่แล้วใช้ต่อได้
+// ชีตจากเวอร์ชันแรกที่มีคอลัมน์ "แอดมิน": ต้องหยุดก่อนเขียนผิดช่อง แล้วกดติดตั้งซ้ำเพื่อแก้ได้โดยข้อมูลไม่หาย
+const before = JSON.stringify([seats, books]), stateBefore = call('state').state;
+seats.forEach((row, i) => row.splice(9, 0, i ? 'เอ' : 'แอดมิน'));
+books.forEach((row, i) => row.splice(8, 0, i ? 'เอ' : 'แอดมิน'));
+r = call('save', { req: 'r9', name: 'ฉ', seats: ['100-3'] });
+assert.equal(r.code, 'ERROR'); assert.match(r.message, /คอลัมน์ที่ 9 ต้องเป็น "สถานะ"/);
+c.setupSheets_();
+assert.equal(JSON.stringify([seats, books]), before);
+assert.deepEqual(call('state').state, stateBefore);
+c.setupSheets_();
+assert.equal(JSON.stringify([seats, books]), before);
+// รหัสผ่านที่เดาง่ายต้องตั้งไม่ได้
+for (const p of ['', '12345', '123456', '1234567890', '987654', '000000', 'aaaaaaa']) assert.equal(c.isWeak_(p), true, p);
+for (const p of ['482915', 'test-secret', 'รหัสทดสอบ', '12345678a']) assert.equal(c.isWeak_(p), false, p);
+// ใส่รหัสผ่านผิด: เข้าได้สำเร็จแล้วเริ่มนับใหม่ ผิดครบ 10 ครั้งถูกล็อก แต่คนที่เข้าอยู่แล้วใช้ต่อได้
 for (let i = 0; i < 9; i++) assert.equal(login('9').code, 'PIN');
-assert.equal(login('123456').ok, true);
+assert.equal(login('test-secret').ok, true);
 for (let i = 0; i < 10; i++) assert.equal(login('9').code, 'PIN');
-assert.equal(login('123456').code, 'LOCKED');
+assert.equal(login('test-secret').code, 'LOCKED');
 assert.equal(call('state').ok, true);
+// เปลี่ยนรหัสผ่านแล้ว เครื่องที่เข้าอยู่ต้องเข้าใหม่
+typed = 'new-secret'; c.menuChangePassword();
+assert.equal(call('state').code, 'AUTH');
+c.CacheService.getScriptCache().remove('loginFails');
+assert.equal(login('test-secret').code, 'PIN');
+assert.equal(login('new-secret').ok, true);
 console.log('ผ่านทั้งหมด');

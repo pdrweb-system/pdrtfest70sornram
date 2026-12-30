@@ -129,8 +129,7 @@ dialog h2{font-size:22px;line-height:1.25;margin-bottom:10px}
 
 <form id="login" hidden>
   <h2>เข้าสู่ระบบแอดมิน</h2>
-  <label>ชื่อแอดมิน <small>(บันทึกว่าใครเป็นคนลง)</small><input id="admin" autocomplete="nickname" maxlength="50" required></label>
-  <label>PIN<input id="pin" type="password" inputmode="numeric" autocomplete="current-password" required></label>
+  <label>รหัสผ่าน<input id="password" type="password" autocomplete="current-password" required></label>
   <p class="err" id="loginErr" role="alert"></p>
   <button class="btn main">เข้าสู่ระบบ</button>
 </form>
@@ -199,7 +198,7 @@ const store = {
 const banner = t => { $('off').textContent = t; $('off').hidden = !t; };
 const baht = n => n.toLocaleString('en-US') + ' บาท';
 
-let token = store.get('token'), admin = store.get('admin');
+let token = store.get('token');
 let state = null, bookings = {}, zone = '500', view = 'map', ranged = false, start = 0;
 let picked = new Set(), seatEls = {}, miniEls = {};
 let editing = null;            // เลขที่จองที่กำลังแก้ไข, null = ลงใหม่
@@ -219,7 +218,7 @@ async function call(body) {
 async function send(action, data) {
   busy = true; changes++;
   try {
-    const r = await call({ action, token, data: { ...data, admin } });
+    const r = await call({ action, token, data });
     changes++;
     banner(r.code === 'ERROR' ? r.message : '');
     if (r.code === 'AUTH') { showLogin(r.message); return r; }
@@ -257,7 +256,7 @@ function apply(s) {
     $('title').textContent = s.event.show;
     $('login').hidden = true;
     $('app').hidden = $('dock').hidden = $('logout').hidden = false;
-    $('who').textContent = 'แอดมิน: ' + admin;
+    $('who').textContent = s.event.place;
     drawZone(); go('map');
   }
   // บันทึกสำเร็จแล้วแต่คำตอบหายระหว่างทาง
@@ -286,7 +285,7 @@ function showLogin(msg = '') {
   $('app').hidden = $('dock').hidden = $('logout').hidden = true;
   $('login').hidden = false;
   $('who').textContent = 'สำหรับแอดมิน';
-  $('admin').value = admin; $('pin').value = '';
+  $('password').value = '';
   $('loginErr').textContent = msg;
 }
 $('login').onsubmit = async e => {
@@ -294,10 +293,9 @@ $('login').onsubmit = async e => {
   const b = $('login').querySelector('.btn');
   b.disabled = true; b.textContent = 'กำลังตรวจสอบ…'; $('loginErr').textContent = '';
   try {
-    const r = await call({ action: 'login', pin: $('pin').value.trim() });
+    const r = await call({ action: 'login', pin: $('password').value.trim() });
     if (r.ok) {
-      admin = $('admin').value.trim(); token = r.token;
-      store.set('admin', admin); store.set('token', token);
+      token = r.token; store.set('token', token);
       apply(r.state);
     } else $('loginErr').textContent = r.message;
   } catch (err) { $('loginErr').textContent = 'เชื่อมต่อระบบไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่ ถ้าเพิ่งติดตั้ง ให้ตรวจว่าตอน Deploy เลือกให้ทุกคน (Anyone) เข้าถึงได้'; }
@@ -490,7 +488,7 @@ function showBooking(id, fresh) {
     el('h2', {}, fresh ? 'บันทึกแล้ว' : b.name),
     el('div', { className: 'pick' }, el('b', {}, describe(b.seats)), `${b.seats.length} ที่นั่ง ${baht(priceOf(b.seats))}`),
     ...[fresh && 'ชื่อ ' + b.name, b.phone && 'โทร ' + b.phone, b.note && 'หมายเหตุ ' + b.note].filter(Boolean).map(t => el('p', {}, t)),
-    el('p', { className: 'dim' }, `${b.id} ลงโดย ${b.admin || '-'} ${b.time}`),
+    el('p', { className: 'dim' }, `${b.id} บันทึกเมื่อ ${b.time}`),
     el('div', { className: 'row gap' }, el('button', { className: 'btn main', onclick: () => copy(msg) }, 'คัดลอกข้อความส่งลูกค้า')),
     fresh ? null : el('div', { className: 'row gap' },
       el('button', { className: 'btn', onclick: () => { $('info').close(); openForm(b); } }, 'แก้ไขข้อมูล'),
