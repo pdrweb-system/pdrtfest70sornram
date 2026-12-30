@@ -27,11 +27,15 @@
 1. เปิดไฟล์ `index.html` ใน GitHub กดรูปดินสอ แล้ววางลิงก์ `/exec` ระหว่างเครื่องหมาย `''` ในบรรทัด `const API_URL = '';` ด้านบนของไฟล์ แล้วกด Commit จากนั้นทำแบบเดียวกันกับ `seats.html`
 2. รอสักครู่ แล้วเปิด https://pdrweb-system.github.io/pdrtfest70sornram/ ส่งลิงก์นี้พร้อมรหัสผ่านให้แอดมิน เพิ่มไปยังหน้าจอโฮมได้
 
+เว็บเดียวกันเปิดได้ที่ Cloudflare ด้วย และอัปเดตเองเมื่อ merge เข้า `main` เหมือนกัน:
+แอดมิน https://pdrtfest70sornram.watpreedaramws67.workers.dev และลูกค้า https://pdrtfest70sornram.watpreedaramws67.workers.dev/seats
+
 ถ้าหน้าเว็บไม่ขึ้น ให้ตรวจใน GitHub ที่ **Settings > Pages** ว่าตั้งเป็น **Deploy from a branch**, branch **main**, โฟลเดอร์ **/ (root)**
 
 ## แก้ไขภายหลัง
 
 - `index.html` : merge เข้า `main` แล้วหน้าเว็บอัปเดตเองภายในประมาณ 10 นาที
+- ถ้าเพิ่มหน้าหรือรูปใหม่ ให้เพิ่มชื่อไฟล์ใน `.assetsignore` ด้วย ไม่อย่างนั้นจะไม่ขึ้น Cloudflare (`wrangler.jsonc` ก็ใช้กับ Cloudflare เท่านั้น)
 - `Code.gs` : merge อย่างเดียวไม่พอ ต้องทำบนคอมพิวเตอร์ตามนี้
   1. วางไฟล์ใหม่ทับใน Apps Script แล้วกดบันทึก
   2. รีเฟรช Google Sheet แล้วเลือกเมนู **ระบบที่นั่ง > ติดตั้งระบบ** (ข้อมูลการจองเดิมไม่หาย) ถ้า Google ขออนุญาตเพิ่ม ให้อนุญาตให้ครบ **ก่อน** Deploy ไม่อย่างนั้นเว็บอาจใช้ไม่ได้ทั้งระบบ

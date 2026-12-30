@@ -1,0 +1,9 @@
+// ตั้งค่าเว็บบน Cloudflare Workers ชื่อต้องตรงกับชื่อ Worker ใน Cloudflare
+{
+  "name": "pdrtfest70sornram",
+  "compatibility_date": "2026-12-17",
+  "observability": { "enabled": true },
+  "assets": { "directory": "." },
+  // ว่างไว้ได้ แต่ห้ามลบ ไม่อย่างนั้น check ของ Cloudflare บน PR จะไม่ผ่าน
+  "previews": {}
+}

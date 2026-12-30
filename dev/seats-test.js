@@ -6,6 +6,12 @@ const root = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(r
 const api = f => /const API_URL = '([^']*)'/.exec(read(f))[1];
 assert.equal(api('seats.html'), api('index.html')); // สองหน้าต้องต่อกับชีตเดียวกัน
 
+// Cloudflare: ไฟล์ของหน้าเว็บต้องขึ้นครบ ไม่มีไฟล์อื่นปน และต้องมี previews แม้จะว่าง check บน PR จึงจะผ่าน
+const listed = read('.assetsignore').split('\n').filter(l => l && l[0] !== '#');
+assert.equal(listed.shift(), '*');
+assert.deepEqual(listed.map(l => l.slice(1)).sort(), fs.readdirSync(root).filter(f => /\.(html|webp|png|jpe?g|svg|ico|css|js)$/.test(f)).sort());
+assert(JSON.parse(read('wrangler.jsonc').replace(/^\s*\/\/.*$/gm, '')).previews);
+
 const gas = vm.createContext({ console });
 for (const f of ['dev/gas-mock.js', 'Code.gs']) vm.runInContext(read(f), gas);
 gas.setupSheets_();
