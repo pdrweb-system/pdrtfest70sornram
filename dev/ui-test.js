@@ -137,12 +137,19 @@ async function main(browser) {
   assert.equal(await p.inputValue('#phone'), '0815550199');
   await p.fill('#name', 'สมปอง'); await p.click('#formSave');
   await p.waitForSelector('#info[open] h2:text("สมปอง")');
-  await p.click('#info .danger'); await p.click('.chips [data-id="500-1"]'); await shot('6-release');
-  await p.click('#info .btn.danger'); await infoClosed();
+  // เลือกที่นั่งอย่างเดียวต้องยังไม่คืน ต้องกดยืนยันก่อน
+  await p.click('#info .danger');
+  assert.equal(await p.isDisabled('text=เลือกที่นั่งที่จะคืนก่อน'), true);
+  await p.click('.chips [data-id="500-1"]'); await shot('6-release');
+  assert.equal(gas.readState_().taken['500-1'] !== undefined, true);
+  await p.click('text=ยืนยันคืน 1 ที่นั่ง'); await infoClosed();
+  assert.equal(gas.readState_().taken['500-1'], undefined);
   await p.fill('#q', 'สมปอง'); assert.doesNotMatch(await text('.item'), /500/);
   await p.click('.item'); await p.click('#info .danger'); await p.click('text=เลือกทั้งหมด');
   assert.doesNotMatch(await p.innerText('#infoBody'), /null|undefined/);
-  await p.click('text=ยกเลิกการจองทั้งหมด'); await infoClosed();
+  await p.click('text=ยืนยันยกเลิกการจองทั้งหมด'); await infoClosed();
+  assert.equal(books().some(r => r[2] === 'สมปอง'), false);
+  assert.equal(gas.mockSheets['ยกเลิกแล้ว'].cells.some(r => r[2] === 'สมปอง' && r[3] === '0815550199'), true);
   assert.equal(await p.locator('.item').count(), 0);
 
   // ยอดเงินบนหน้าจอต้องตรงกับชีต

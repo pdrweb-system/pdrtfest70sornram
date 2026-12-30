@@ -15,7 +15,7 @@ const login = pin => post({ action: 'login', pin });
 
 assert.equal(login('123456').code, 'SETUP');
 assert.equal(post({ action: 'state' }).code, 'AUTH');
-assert.match(c.doGet().text, /พร้อมใช้งาน/);
+assert.match(c.doGet().text, /พร้อมใช้งาน \(เวอร์ชัน \d+\)/);
 
 // ติดตั้งและตั้งรหัสผ่านจากเมนูในชีต
 let typed, alerts = [];
@@ -63,7 +63,12 @@ assert.equal(call('release', { id: 'B0001', seats: ['200-45'] }).code, 'GONE');
 call('release', { id: 'B0001', seats: ['300-45'] });
 assert.deepEqual(books[1].slice(4, 7), ['โซน 500: 1 / โซน 300: 46', 2, 800]);
 r = call('release', { id: 'B0001', seats: ['300-46', '500-1'] });
-assert.equal(books[1][8], 'ยกเลิก');
+// คืนครบแล้ว: หายจาก "รายการจอง" ไปอยู่ใน "ยกเลิกแล้ว" โดยข้อมูลครบ และที่นั่งกลับมาว่าง
+const bin = c.mockSheets['ยกเลิกแล้ว'].cells;
+assert.deepEqual(books.slice(1).map(x => x[0]), ['B0002']);
+assert.deepEqual([bin.length, bin[1][0], ...bin[1].slice(2, 9)], [2, 'B0001', 'สมชาย', '0999', 'โซน 500: 1 / โซน 300: 46', 2, 800, 'n', 'ยกเลิก']);
+assert.match(bin[1][9], /คืนที่นั่ง โซน 500: 1 \/ โซน 300: 46/);
+assert.deepEqual(seats[1].slice(5), ['ว่าง', '', '', '', '']);
 assert.deepEqual(r.state.taken, { '200-45': 'B0002' });
 assert.equal(call('release', { id: 'B0001', seats: ['500-1'] }).code, 'GONE');
 // กันที่นั่งเองในชีต และเรียงแถวใหม่ได้
@@ -75,10 +80,11 @@ assert.equal(call('save', { req: 'r6', name: 'ค', seats: ['100-200'] }).id, 'B
 assert.equal(seats[1][0], '100-200'); assert.equal(seats[1][6], 'B0003');
 // โควตา: อ่านค่าที่ตั้งไว้แค่ครั้งเดียวต่อคำสั่ง
 c.mockPropCalls = 0; call('state'); assert.equal(c.mockPropCalls, 1);
-// ชีตรายการจองเต็ม 1,000 แถว ต้องเพิ่มแถวเองได้
-while (books.length < 1000) books.push(['B0001', '', 'เก่า', '', '', 1, 100, '', 'ยกเลิก', '', 'x']);
+// ชีตรายการจองเต็มทุกแถว ต้องเพิ่มแถวเองได้
+const full = c.mockSheets['รายการจอง'].max;
+while (books.length < full) books.push(['B0001', '', 'เก่า', '', '', 1, 100, '', 'ใช้งาน', '', 'x']);
 assert.equal(call('save', { req: 'r7', name: 'ง', seats: ['100-1'] }).id, 'B0004');
-assert.equal(books[1000][0], 'B0004');
+assert.equal(books[full][0], 'B0004');
 // ชีตหาย: แอดมินต้องเห็นสาเหตุจริง และต้องไม่มีอะไรถูกบันทึก
 const kept = c.mockSheets['รายการจอง']; delete c.mockSheets['รายการจอง'];
 r = call('save', { req: 'r8', name: 'จ', seats: ['100-2'] });
@@ -97,6 +103,30 @@ assert.equal(JSON.stringify([seats, books]), before);
 assert.deepEqual(call('state').state, stateBefore);
 c.setupSheets_();
 assert.equal(JSON.stringify([seats, books]), before);
+// เลขที่จองที่ยกเลิกแล้วต้องไม่ถูกใช้ซ้ำ
+assert.equal(call('save', { req: 'n1', name: 'ช', seats: ['100-5', '100-6'] }).id, 'B0006');
+call('release', { id: 'B0006', seats: ['100-5', '100-6'] });
+assert.equal(call('save', { req: 'n2', name: 'ซ', seats: ['100-5'] }).id, 'B0007');
+// แถวยกเลิกที่ค้างจากเวอร์ชันก่อน เมนูติดตั้งย้ายให้ แต่รายการที่ยังมีที่นั่งต้องอยู่ แม้มีคำว่า "ยกเลิก" ในแถว
+call('edit', { id: 'B0007', name: 'ยกเลิก', note: 'ยกเลิก' });
+books.find(x => x[0] === 'B0007')[8] = 'ยกเลิก';
+books.push(['B0800', '', 'เก่า', '', '', 1, 100, '', 'ยกเลิก', '', 'o1'], ['B0801', '', 'เก่าเลื่อนช่อง', '', '', 1, 100, '', '', 'ยกเลิก', 'o2']);
+const kept2 = books.filter(x => !/^B080/.test(x[0])).length;
+c.menuSetup();
+assert.equal(books.length, kept2);
+assert.equal(books.some(x => x[0] === 'B0007'), true);
+assert.deepEqual(bin.slice(1).map(x => x[0]).sort(), ['B0001', 'B0006', 'B0800', 'B0801']);
+assert.equal(call('state').state.bookings.some(b => b.id === 'B0007'), true);
+// เจ้าของลบแถวว่างจนเหลือแถวข้อมูลแถวเดียว ก็ยังต้องยกเลิกรายการนั้นได้
+{
+  const d = vm.createContext({ console });
+  vm.runInContext(read('gas-mock.js'), d); vm.runInContext(read('../Code.gs'), d);
+  d.setupSheets_(); d.mockSheets['รายการจอง'].max = 2;
+  const { id } = d.save_({ req: 'z', name: 'ฌ', seats: ['500-1'] });
+  assert.equal(d.release_({ id, seats: ['500-1'] }).ok, true);
+  assert.equal(d.mockSheets['รายการจอง'].cells.length, 1);
+  assert.equal(d.mockSheets['ยกเลิกแล้ว'].cells.length, 2);
+}
 // รหัสผ่านที่เดาง่ายต้องตั้งไม่ได้
 for (const p of ['', '12345', '123456', '1234567890', '987654', '000000', 'aaaaaaa']) assert.equal(c.isWeak_(p), true, p);
 for (const p of ['482915', 'test-secret', 'รหัสทดสอบ', '12345678a']) assert.equal(c.isWeak_(p), false, p);

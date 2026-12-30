@@ -6,6 +6,10 @@
     getLastRow() { return this.cells.length; },
     getMaxRows() { return this.max; },
     getLastColumn() { return Math.max(0, ...this.cells.map(r => r.length)); },
+    deleteRow(r) {
+      if (this.max <= 2) throw new Error('Sorry, it is not possible to delete all non-frozen rows.');
+      this.cells.splice(r - 1, 1); this.max--;
+    },
     deleteColumn(c) { this.cells.forEach(r => r.splice(c - 1, 1)); },
     insertRowsAfter(at, n) { this.max += n; },
     setFrozenRows() {}, hideColumns() {}, setColumnWidth() {},
@@ -24,6 +28,11 @@
           return range;
         },
         setValue: v => range.setValues([[v]]),
+        copyTo: to => to.paste(range.getValues()), // คัดลอกค่าตรงๆ ไม่ตีความใหม่ เริ่มที่มุมซ้ายบนของปลายทาง
+        paste: v => v.forEach((row, i) => {
+          while (cells.length < r + i) cells.push([]);
+          row.forEach((x, j) => { cells[r - 1 + i][c - 1 + j] = x; });
+        }),
       };
       ['setNumberFormat', 'setFontWeight', 'setBackground', 'setFontColor'].forEach(k => { range[k] = () => range; });
       return range;
@@ -35,6 +44,7 @@
     getActiveSpreadsheet: () => ({
       setSpreadsheetTimeZone() {},
       getSheetByName: n => sheets[n] || null,
+      getNumSheets: () => Object.keys(sheets).length,
       insertSheet: n => (sheets[n] = new Sheet()),
     }),
     getUi: () => g.mockUi,

@@ -26,6 +26,7 @@ h1,h2,h3,p{margin:0}
 .btn{min-height:48px;padding:0 18px;border-radius:10px;font-weight:600;border:1.5px solid var(--line);background:#fff}
 .btn.main{background:var(--maroon);border-color:var(--maroon);color:#fff}
 .btn.danger{color:#b3141f;border-color:#dfa5aa}
+.btn.stop{background:#b3141f;border-color:#b3141f;color:#fff}
 .row{display:flex;gap:10px}.row>.btn{flex:1}
 label{display:block;font-weight:600;margin-bottom:14px}
 label small{font-weight:400;color:var(--soft)}
@@ -501,7 +502,7 @@ function showRelease(id) {
   const b = bookings[id];
   if (!b) return $('info').close();
   drop = new Set(b.seats.length === 1 ? b.seats : []);
-  const go = el('button', { className: 'btn danger' }), err = el('p', { className: 'err', role: 'alert' });
+  const go = el('button', { className: 'btn stop' }), err = el('p', { className: 'err', role: 'alert' });
   const all = el('button', { className: 'btn', onclick: () => { drop = new Set(drop.size === b.seats.length ? [] : b.seats); draw(); } });
   const back = el('button', { className: 'btn', onclick: () => bookings[id] ? showBooking(id) : $('info').close() }, 'กลับ');
   const chips = el('div', { className: 'chips' }, ...b.seats.map(s => el('button', {
@@ -509,7 +510,7 @@ function showRelease(id) {
   }, s.replace('-', ' เลข '))));
   const draw = () => {
     for (const c of chips.children) c.setAttribute('aria-pressed', drop.has(c.dataset.id));
-    go.textContent = drop.size === b.seats.length ? 'ยกเลิกการจองทั้งหมด' : `คืน ${drop.size} ที่นั่ง`;
+    go.textContent = !drop.size ? 'เลือกที่นั่งที่จะคืนก่อน' : drop.size === b.seats.length ? 'ยืนยันยกเลิกการจองทั้งหมด' : `ยืนยันคืน ${drop.size} ที่นั่ง`;
     go.disabled = !drop.size;
     all.textContent = drop.size === b.seats.length ? 'ไม่เลือกเลย' : 'เลือกทั้งหมด';
   };
@@ -523,8 +524,8 @@ function showRelease(id) {
   };
   draw();
   $('infoBody').replaceChildren(el('div', {}, el('h2', {}, 'คืนที่นั่งของ ' + b.name),
-    el('p', {}, 'แตะที่นั่งที่ต้องการคืน ที่นั่งนั้นจะกลับมาว่างทันที'), chips, err,
-    b.seats.length > 1 ? el('div', { className: 'row' }, all) : null, el('div', { className: 'row gap' }, back, go)));
+    el('p', {}, b.seats.length > 1 ? 'เลือกที่นั่งที่จะคืน แล้วกดปุ่มยืนยันสีแดง' : 'กดปุ่มยืนยันสีแดงเพื่อคืนที่นั่งนี้'), chips, err,
+    b.seats.length > 1 ? el('div', { className: 'row' }, all) : null, el('div', { className: 'row gap' }, go), el('div', { className: 'row gap' }, back)));
 }
 $('info').addEventListener('cancel', e => { if (busy) e.preventDefault(); });
 async function copy(text) {

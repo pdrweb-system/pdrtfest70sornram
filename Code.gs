@@ -5,6 +5,9 @@
  * หน้าเว็บอยู่ที่ index.html บน GitHub Pages และเรียกมาที่ doPost ด้านล่าง
  */
 
+// เพิ่มเลขทุกครั้งที่แก้ไฟล์นี้ เปิดลิงก์ /exec จะเห็นเลขนี้ ใช้ตรวจว่า Deploy ตัวใหม่แล้วจริง
+var VERSION = 3;
+
 var EVENT = {
   title: 'งานนมัสการปิดทองหลวงพ่อนิล ประจำปี ๒๕๗๐',
   place: 'วัดปรีดาราม (ยายส้ม)',
@@ -22,6 +25,7 @@ var ZONES = [
 
 var SEAT_SHEET = 'ที่นั่ง';
 var BOOK_SHEET = 'รายการจอง';
+var CANCEL_SHEET = 'ยกเลิกแล้ว';
 var SUM_SHEET = 'สรุป';
 var FREE = 'ว่าง';
 var SOLD = 'ขายแล้ว';
@@ -45,9 +49,15 @@ function onOpen() {
 
 function menuSetup() {
   var ui = SpreadsheetApp.getUi();
-  setupSheets_();
+  var busy = withLock_(function () {
+    setupSheets_();
+    archiveCancelled_();
+    SpreadsheetApp.flush();
+    return null;
+  });
+  if (busy) return ui.alert(busy.message);
   if (!props_().getProperty('PIN') && !askPassword_(ui)) return;
-  ui.alert('ติดตั้งเรียบร้อย ขั้นต่อไปคือ Deploy เป็นเว็บแอป แล้วนำลิงก์ /exec ไปใส่ใน index.html ตามคู่มือ');
+  ui.alert('ติดตั้งเรียบร้อย (เวอร์ชัน ' + VERSION + ') ขั้นต่อไปคือ Deploy ตามคู่มือ ถ้าเคย Deploy แล้ว ให้ Deploy เป็นเวอร์ชันใหม่ที่ลิงก์เดิม');
 }
 
 function menuChangePassword() {
@@ -94,13 +104,7 @@ function setupSheets_() {
     styleHead_(seat, SEAT_HEAD.length);
   }
 
-  if (!ss.getSheetByName(BOOK_SHEET)) {
-    var book = ss.insertSheet(BOOK_SHEET);
-    book.getRange(1, 1, 1, BOOK_HEAD.length).setValues([BOOK_HEAD]);
-    book.setColumnWidth(B.seats + 1, 260);
-    book.hideColumns(B.req + 1);
-    styleHead_(book, BOOK_HEAD.length);
-  }
+  if (!ss.getSheetByName(BOOK_SHEET)) newBookSheet_(ss, BOOK_SHEET);
 
   if (!ss.getSheetByName(SUM_SHEET)) {
     var sum = ss.insertSheet(SUM_SHEET);
@@ -135,6 +139,15 @@ function setupSheets_() {
   });
 }
 
+function newBookSheet_(ss, name) {
+  var sheet = ss.insertSheet(name, ss.getNumSheets());
+  sheet.getRange(1, 1, 1, BOOK_HEAD.length).setValues([BOOK_HEAD]);
+  sheet.setColumnWidth(B.seats + 1, 260);
+  sheet.hideColumns(B.req + 1);
+  styleHead_(sheet, BOOK_HEAD.length);
+  return sheet;
+}
+
 function styleHead_(sheet, cols) {
   sheet.setFrozenRows(1);
   sheet.getRange(1, 1, 1, cols).setFontWeight('bold').setBackground('#6b0f1f').setFontColor('#ffffff');
@@ -144,7 +157,7 @@ function styleHead_(sheet, cols) {
 
 /** เปิดลิงก์ /exec ในเบราว์เซอร์เพื่อตรวจว่า Deploy ถูกต้อง */
 function doGet() {
-  return ContentService.createTextOutput('ระบบลงที่นั่งพร้อมใช้งาน นำลิงก์นี้ไปใส่ที่ API_URL ในไฟล์ index.html');
+  return ContentService.createTextOutput('ระบบลงที่นั่งพร้อมใช้งาน (เวอร์ชัน ' + VERSION + ') นำลิงก์นี้ไปใส่ที่ API_URL ในไฟล์ index.html');
 }
 
 /** รับ JSON { action, token, pin, data } และตอบเป็น JSON เสมอ แม้เกิด error */
@@ -266,7 +279,7 @@ function edit_(d) {
   return { ok: true, id: found.id };
 }
 
-/** คืนที่นั่งบางส่วนหรือทั้งหมดของรายการ รายการที่คืนหมดจะเปลี่ยนสถานะเป็นยกเลิก (ไม่ลบแถว) */
+/** คืนที่นั่งบางส่วนหรือทั้งหมดของรายการ รายการที่คืนหมดจะย้ายไปชีต "ยกเลิกแล้ว" */
 function release_(d) {
   var found = findBooking_(d.id);
   if (!found) return fail_('GONE', 'ไม่พบรายการนี้ อาจถูกยกเลิกไปแล้ว');
@@ -290,7 +303,30 @@ function release_(d) {
     found.sheet.getRange(found.line, B.status + 1).setValue(CANCELLED);
   }
   found.sheet.getRange(found.line, B.edited + 1).setValue(stamp_('คืนที่นั่ง ' + describe_(drop)));
+  if (!left.length) archiveCancelled_();
   return { ok: true, id: found.id };
+}
+
+/**
+ * ย้ายรายการที่ยกเลิกออกจากชีต "รายการจอง" ไปเก็บในชีต "ยกเลิกแล้ว" เผื่อกดผิดหรือต้องคืนเงิน
+ * รวมแถวที่ค้างจากเวอร์ชันก่อน (บางแถวคำว่า "ยกเลิก" อยู่ช่องแก้ไขล่าสุด) แต่ไม่แตะรายการที่ยังมีที่นั่ง
+ */
+function archiveCancelled_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var inUse = {};
+  table_(SEAT_SHEET).rows.forEach(function (r) { if (isTaken_(r)) inUse[String(r[S.booking])] = true; });
+  var books = table_(BOOK_SHEET);
+  for (var i = books.rows.length - 1; i >= 0; i--) { // จากล่างขึ้นบน เลขแถวที่เหลือจะได้ไม่เลื่อน
+    var r = books.rows[i];
+    if ((r[B.status] !== CANCELLED && r[B.edited] !== CANCELLED) || inUse[String(r[B.id])]) continue;
+    var bin = ss.getSheetByName(CANCEL_SHEET) || newBookSheet_(ss, CANCEL_SHEET);
+    var line = bin.getLastRow() + 1;
+    if (line > bin.getMaxRows()) bin.insertRowsAfter(line - 1, 200);
+    books.sheet.getRange(i + 2, 1, 1, BOOK_HEAD.length).copyTo(bin.getRange(line, 1));
+    // Google ไม่ให้ลบแถวข้อมูลแถวสุดท้ายที่เหลืออยู่ จึงเพิ่มแถวว่างก่อน
+    if (books.sheet.getMaxRows() <= 2) books.sheet.insertRowsAfter(2, 200);
+    books.sheet.deleteRow(i + 2);
+  }
 }
 
 /* ---------- อ่านข้อมูล ---------- */
@@ -402,14 +438,17 @@ function describe_(ids) {
   }).filter(String).join(' / ');
 }
 
+/** ไม่ใช้เลขซ้ำกับรายการที่ยกเลิกไปแล้ว เพราะลูกค้าอาจได้รับเลขนั้นไปแล้ว */
 function nextId_(bookRows, seatRows) {
   var max = 0;
+  var bin = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CANCEL_SHEET);
   function look(v) {
     var m = /^B(\d+)$/.exec(String(v));
     if (m) max = Math.max(max, Number(m[1]));
   }
   bookRows.forEach(function (r) { look(r[B.id]); });
   seatRows.forEach(function (r) { look(r[S.booking]); });
+  if (bin) bin.getRange(1, 1, Math.max(bin.getLastRow(), 1), 1).getValues().forEach(function (r) { look(r[0]); });
   return 'B' + ('000' + (max + 1)).slice(-Math.max(4, String(max + 1).length));
 }
 
