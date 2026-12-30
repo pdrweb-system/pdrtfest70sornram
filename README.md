@@ -8,6 +8,11 @@
 | ลูกค้าดูที่นั่งว่าง | [`seats.html`](seats.html), `poster.webp` | https://pdrweb-system.github.io/pdrtfest70sornram/seats.html ไม่ต้องใส่รหัสผ่าน |
 | รับ-ส่งข้อมูล | [`Code.gs`](Code.gs) | Apps Script ของ Google Sheet |
 
+เว็บเดียวกันเปิดได้ที่ Cloudflare ด้วย และอัปเดตเองเมื่อ merge เข้า `main` เหมือนกัน
+
+- แอดมิน: https://pdrtfest70sornram.watpreedaramws67.workers.dev
+- ลูกค้าดูที่นั่งว่าง: https://pdrtfest70sornram.watpreedaramws67.workers.dev/seats ถ้าพิมพ์ `/seat` ไฟล์ [`_redirects`](_redirects) จะพามาหน้านี้ให้
+
 ## ติดตั้ง (ทำครั้งเดียว บนคอมพิวเตอร์)
 
 ### 1. ฝั่ง Google Sheet

@@ -5,6 +5,10 @@ const assert = require('assert'), fs = require('fs'), http = require('http'), pa
 const root = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(root, f), 'utf8'), shots = process.argv[2];
 const api = f => /const API_URL = '([^']*)'/.exec(read(f))[1];
 assert.equal(api('seats.html'), api('index.html')); // สองหน้าต้องต่อกับชีตเดียวกัน
+// ลิงก์ที่พิมพ์ผิดบ่อยบน Cloudflare ต้องพาไปหน้าที่มีอยู่จริง
+const rules = Object.fromEntries(read('_redirects').split('\n').filter(l => l[0] === '/').map(l => l.split(' ')));
+assert.equal(rules['/seat'], '/seats');
+for (const to of Object.values(rules)) assert(to === '/:splat' || fs.existsSync(path.join(root, (to === '/' ? 'index' : to) + '.html')), 'ไม่มีหน้า ' + to);
 
 const gas = vm.createContext({ console });
 for (const f of ['dev/gas-mock.js', 'Code.gs']) vm.runInContext(read(f), gas);
