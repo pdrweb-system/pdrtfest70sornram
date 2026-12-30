@@ -64,6 +64,8 @@ async function main(browser) {
   const waitText = (id, re) => p.waitForFunction(([i, s]) => new RegExp(s).test(document.getElementById(i).textContent), [id, re.source]);
   const infoClosed = () => p.waitForSelector('#info', { state: 'hidden' });
   const scrolled = async () => { for (let a = -1, b; a !== (b = await p.evaluate(() => scrollY)); a = b) await p.waitForTimeout(120); }; // รอให้เลื่อนเสร็จ
+  const uncovered = sel => p.waitForFunction(sel => { const n = document.querySelector(sel), r = n.getBoundingClientRect(); return [r.top + 2, r.bottom - 2].every(y => n.contains(document.elementFromPoint(r.left + r.width / 2, y))); }, sel);
+  const mini = cls => p.$$eval('#mini i:not(.aisle)', (all, cls) => all.flatMap((n, i) => n.className === cls ? [i + 1] : []), cls); // เลขที่นั่งในผังรวมที่มีสถานะนั้น
   // ปุ่มและช่องกรอกทุกจุดที่เห็นอยู่ต้องแตะง่าย: กว้างและสูงอย่างน้อย 44px
   const easyTap = async where => assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('button, a.tile, input, textarea')]
     .map(n => n.closest('label') || n).filter(n => n.getClientRects().length)
@@ -95,17 +97,26 @@ async function main(browser) {
   await seat('300-9'); assert.match(await p.innerText('#cart'), /เริ่มที่เลข 9\s+แตะที่นั่งสุดท้าย/);
   assert.equal(await p.isVisible('#next'), false);
   await p.click('#clear'); assert.match(await text('#cartSeats'), /^โซน 500: 1$/);
-  await seat('300-10'); await shot('2-range'); await seat('300-22');
+  await seat('300-10'); await shot('2-range'); assert.deepEqual(await mini('start'), [10]); await seat('300-22');
   assert.match(await text('#toast'), /ไม่ว่าง: 20–21/);
   await seat('300-15');
   assert.match(await text('#cartSeats'), /300: 10–15$/);
   await seat('300-15'); await seat('300-15'); await seat('300-15'); // แตะที่เลือกแล้วเอาออก แตะซ้ำสองครั้งคือช่วงเดียวที่นั่งเดียว
   assert.match(await text('#cartSeats'), /300: 10–15$/);
 
+  // ผังรวมของโซน: บอกว่าช่องไหนขายแล้วหรือเลือกอยู่ แตะแล้วไปที่ที่นั่งตรงนั้น แม้แตะโดนช่องว่างระหว่างแถวหรือทางเดิน
+  assert.equal(await p.locator('#mini i:not(.aisle)').count(), 200);
+  assert.deepEqual([await mini('sel'), await mini('sold'), await mini('start')], [[10, 11, 12, 13, 14, 15], [20, 21], []]);
+  const rowNow = n => p.waitForFunction(n => document.querySelector('#rows [aria-current=true]').textContent.startsWith('แถว ' + n) && document.querySelector('#mini .at') === document.getElementById('mini').children[n - 1], n);
+  await p.locator('#mini i:not(.aisle)').nth(139).click(); await uncovered('[data-id="300-140"]'); await rowNow(3);
+  const m = await p.locator('#mini').boundingBox();
+  await p.mouse.click(m.x + m.width / 2, m.y + m.height - 1); await uncovered('[data-id="300-176"], [data-id="300-175"]'); await rowNow(4); await scrolled(); await shot('2-map');
+  await p.mouse.click(m.x + 1, m.y + 9); await uncovered('[data-id="300-1"], [data-id="300-51"]');
+
   // พิมพ์เลข: บอกข้อผิดพลาดใต้ช่อง ไม่ใช่ท้ายจอที่แป้นพิมพ์บัง
   await mode('type'); assert.equal(await p.evaluate(() => document.activeElement.id), 'from');
   await p.click('#type .btn'); assert.equal(await text('#typeErr'), 'ใส่เลขที่นั่งก่อน');
-  await typeRange('18', '23'); assert.match(await text('#typeErr'), /ไม่ว่าง: 20–21/); await shot('2-type'); await easyTap('type');
+  await typeRange('18', '23'); assert.match(await text('#typeErr'), /ไม่ว่าง: 20–21/); assert.equal(await p.isVisible('#mini'), true); await shot('2-type'); await easyTap('type');
   await typeRange('20', ''); assert.equal(await text('#typeErr'), 'เลข 20 ไม่ว่าง');
   await typeRange('201', '202'); assert.match(await text('#typeErr'), /1–200/);
   assert.match(await text('#cartSeats'), /300: 10–15$/);
@@ -130,7 +141,7 @@ async function main(browser) {
 
   // แอดมินอีกคนลงที่นั่งที่กำลังเลือกอยู่
   gas.save_({ req: 'other1', name: 'อื่น', seats: ['300-28'] });
-  await refresh(); await waitText('cartSeats', /24–27$/);
+  await refresh(); await waitText('cartSeats', /24–27$/); assert.deepEqual(await mini('sold'), [20, 21, 28]);
 
   // ต้องมีชื่อ / ชนกันตอนบันทึก / ชีตมีปัญหา / คำตอบหายแล้วกดซ้ำต้องไม่เกิดรายการซ้ำ
   await p.click('#next'); await shot('3-form'); await easyTap('form'); await p.click('#formSave');
@@ -252,6 +263,7 @@ async function main(browser) {
   await tab('sum'); await shot('7-summary'); await easyTap('sum');
   const total = books().slice(1).filter(r => r[8] === 'ใช้งาน').reduce((t, r) => t + r[6], 0);
   assert.equal(await text('.total b'), total.toLocaleString('en-US') + ' บาท');
+  assert.equal(await p.locator('#sum .mini .sold').count(), 650 - (await text('.total')).match(/เหลือ (\d+)/)[1]);
 
   // ปุ่มย้อนกลับของมือถือถอยทีละหน้า ไม่ออกจากเว็บ และที่นั่งที่เลือกไว้ยังอยู่
   await tab('map'); await zone('100'); await seat('100-5'); await p.click('#rows button >> nth=1');
@@ -288,7 +300,6 @@ async function main(browser) {
     await shot('8-' + width);
   }
   // แป้นพิมพ์เปิดปิดแล้วจอเปลี่ยนขนาด: ที่นั่งที่พิมพ์เลือกและช่องที่กำลังพิมพ์ต้องไม่ถูกแถบที่ตรึงอยู่บัง
-  const uncovered = sel => p.waitForFunction(sel => { const n = document.querySelector(sel), r = n.getBoundingClientRect(); return [r.top + 2, r.bottom - 2].every(y => n.contains(document.elementFromPoint(r.left + r.width / 2, y))); }, sel);
   await p.setViewportSize({ width: 360, height: 640 }); await tab('map'); await zone('100'); await mode('type');
   await p.setViewportSize({ width: 360, height: 300 }); await typeRange('88', '89'); await p.setViewportSize({ width: 360, height: 640 });
   await uncovered('[data-id="100-88"]'); await scrolled(); await uncovered('[data-id="100-88"]');

@@ -29,7 +29,7 @@ body{margin:0;background:#fff;color:var(--ink);font:1rem/1.5 Anuphan,"Noto Sans 
 h1,h2,p{margin:0}
 .i{width:1.25em;height:1.25em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.25em}
 button,input,textarea{font:inherit;color:inherit}
-button,.btn,.tile{cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+button,.btn,.tile,#mini{cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
 button{border:0;background:none;padding:0}
 button:disabled{opacity:.55;cursor:default}
 button:active:not(:disabled),.btn:active,.tile:active{filter:brightness(.92)}
@@ -84,7 +84,8 @@ header :focus-visible{outline-color:#fff;outline-offset:-3px}
 .rows button{min-height:46px;border-bottom:3px solid transparent;font-size:.9375rem;font-weight:600;line-height:1.25}
 .rows small{display:block;font-size:.8125rem;font-weight:400;color:var(--soft)}
 .rows [aria-current=true]{border-color:var(--z);color:var(--z)}
-.type{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;padding-bottom:8px}
+.type{display:grid;grid-template-columns:1fr 1fr auto;gap:8px}
+.type:not([hidden])+.mini{margin-bottom:8px}
 .type label{border:1.5px solid var(--edge);border-radius:12px;padding:4px 10px 2px;font-size:.8125rem;font-weight:500;line-height:1.3;color:var(--soft);cursor:text}
 .type label:focus-within{outline:2px solid var(--maroon);border-color:var(--maroon)}
 .type input{min-height:26px;padding:0;border:0;border-radius:0;outline:0;font-size:1.125rem;font-weight:600;color:var(--ink)}
@@ -148,10 +149,14 @@ nav [aria-current=page]{color:var(--maroon);border-color:var(--maroon)}
 .sumz .line{font-size:1.125rem;font-weight:600}
 .sumz b{color:var(--z)}
 .go{align-items:center!important;gap:2px!important;flex:none;color:var(--soft)}
-.mini{display:grid;gap:2px;margin-top:6px}
-.mini div{display:flex;gap:1px}
+.mini{display:grid;gap:2px}
+.sumz .mini{margin-top:6px}
+.mini div{position:relative;display:flex;gap:1px}
+.mini .at::before{content:"";position:absolute;left:-11px;border:4px solid transparent;border-left:7px solid var(--z)}
 .mini i{flex:1;height:8px;border:1px solid var(--z);border-radius:1px}
 .mini i.sold{background:#8d8285;border-color:#8d8285}
+.mini i.sel{background:var(--z)}
+.mini i.start{background:var(--gold)}
 .mini i.aisle{flex:2;border:0}
 #logout{margin-top:32px;color:var(--soft)}
 
@@ -195,7 +200,7 @@ dialog #toast{top:calc(12px + env(safe-area-inset-top,0px));bottom:auto}
 
 @media(min-width:760px){
   .top{grid-template-columns:1fr 1fr;gap:8px 16px}
-  .rows,.type{grid-column:1/-1}
+  .rows,.type,#mini{grid-column:1/-1}
   .pair{display:grid;grid-template-columns:1fr 1fr;gap:44px}
   dialog{margin:auto;border-radius:20px}
 }
@@ -269,13 +274,14 @@ dialog #toast{top:calc(12px + env(safe-area-inset-top,0px));bottom:auto}
     <div class="top" id="top">
       <div class="zones" id="zones" role="group" aria-label="โซน"></div>
       <div class="mode" id="mode" role="group" aria-label="วิธีเลือกที่นั่ง"><button data-m="one">ทีละที่นั่ง</button><button data-m="range">เป็นช่วง</button><button data-m="type">พิมพ์เลข</button></div>
-      <div class="rows" id="rows" role="group" aria-label="ไปที่แถว"></div>
       <form class="type" id="type" novalidate hidden>
         <label>จากเลข<input id="from" inputmode="numeric" autocomplete="off" enterkeyhint="next" aria-describedby="typeErr"></label>
         <label>ถึงเลข<input id="to" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="ไม่ใส่ก็ได้" aria-describedby="typeErr"></label>
         <button class="btn">เลือก</button>
         <p class="err" id="typeErr" role="alert"></p>
       </form>
+      <div class="mini" id="mini" aria-hidden="true"></div>
+      <div class="rows" id="rows" role="group" aria-label="ไปที่แถว"></div>
     </div>
     <p class="legend"><span><i></i>ว่าง</span><span><i class="sel"></i>เลือกอยู่</span><span><i class="sold"></i>ขายแล้ว แตะดูชื่อได้</span></p>
     <div id="blocks"></div>
@@ -357,7 +363,7 @@ const HINT = { one: 'แตะที่นั่งที่ต้องกา�
 let mode = HINT[store.get('mode')] ? store.get('mode') : 'one'; // วิธีเลือกที่นั่งที่ใช้ล่าสุด
 let token = store.get('token');
 let state = null, bookings = {}, zone = '500', view = 'map', start = 0, updated = '';
-let picked = new Set(), zoneEls = {}, seatEls = {}, rowEls = [];
+let picked = new Set(), zoneEls = {}, seatEls = {}, miniEls = {}, rowEls = [];
 let editing = null;            // เลขที่จองที่กำลังแก้ไข, null = ลงใหม่
 let pending = null;            // คำขอบันทึกล่าสุด { key, req }
 let changes = 0, busy = false; // changes กันผลอ่านเก่ามาทับผลบันทึกใหม่
@@ -497,10 +503,24 @@ function describe(ids) {
     return 'โซน ' + z.slice(1) + ': ' + runs.map(r => r[0] === r[1] ? r[0] : r[0] + '–' + r[1]).join(', ');
   }).join(' / ');
 }
+// ผังย่อ ช่องละที่นั่ง keep เก็บช่องไว้ให้ paint ระบายสี ถ้าไม่ส่งมาจะระบายเฉพาะที่ขายแล้ว
+function miniMap(z, keep) {
+  return Array.from({ length: z.rows }, (_, r) => {
+    const line = el('div');
+    for (let i = 1; i <= z.perRow; i++) {
+      const id = z.id + '-' + (r * z.perRow + i), c = el('i', { className: id in state.taken ? 'sold' : '' });
+      if (keep) keep[id] = c;
+      line.append(c);
+      if (i === z.left) line.append(el('i', { className: 'aisle' }));
+    }
+    return line;
+  });
+}
 function drawZone() {
   const z = zoneOf(zone);
-  seatEls = {};
+  seatEls = {}; miniEls = {};
   $('v-map').dataset.z = zone;
+  $('mini').replaceChildren(...miniMap(z, miniEls));
   rowEls = Array.from({ length: z.rows }, (_, r) => {
     const base = r * z.perRow;
     const side = (name, a, b) => el('div', { className: 'block' },
@@ -529,6 +549,7 @@ function paint() {
     if (b.drawn === cls + small) continue;
     b.drawn = cls + small;
     b.className = cls;
+    miniEls[id].className = sold ? 'sold' : sel ? 'sel' : first ? 'start' : '';
     if (sold) b.removeAttribute('aria-pressed'); else b.setAttribute('aria-pressed', sel);
     b.setAttribute('aria-label', `ที่นั่ง ${n} ` + (sold ? who + (bookings[state.taken[id]] ? ' ขายแล้ว' : '') : first ? 'เริ่ม' : sel ? 'เลือกอยู่' : 'ว่าง'));
     b.replaceChildren(n, ...(small ? [' ', el('small', {}, small)] : []));
@@ -562,6 +583,7 @@ function spy() {
   rowEls.forEach((r, i) => { if (r.getBoundingClientRect().top < edge) at = i; });
   if (scrollY > 0 && innerHeight + scrollY > document.documentElement.scrollHeight - 8) at = rowEls.length - 1;
   [...$('rows').children].forEach((b, i) => b.setAttribute('aria-current', i === at));
+  [...$('mini').children].forEach((line, i) => line.classList.toggle('at', i === at));
 }
 addEventListener('scroll', spy, { passive: true });
 const toTop = () => scrollTo(0, Math.min(scrollY, $('v-' + view).offsetTop)); // ขึ้นบนสุดของเนื้อหาใหม่ โดยแถบที่ตรึงไว้ไม่ขยับ
@@ -577,6 +599,11 @@ $('mode').onclick = e => {
   start = 0; typeErr(''); $('toast').hidden = true;
   paint();
   if (mode === 'type') $('from').focus();
+};
+// แตะตรงไหนของผังรวมก็เลื่อนไปที่ที่นั่งใกล้จุดนั้นที่สุด
+$('mini').onclick = e => {
+  const far = id => { const r = miniEls[id].getBoundingClientRect(); return Math.hypot(r.x + r.width / 2 - e.clientX, r.y + r.height / 2 - e.clientY); };
+  reveal(seatEls[Object.keys(miniEls).reduce((a, b) => far(b) < far(a) ? b : a)], 'center');
 };
 $('blocks').onclick = e => {
   const b = e.target.closest('.seat');
@@ -886,16 +913,6 @@ $('q').oninput = () => { paintList(); toTop(); };
 $('q').onkeydown = e => { if (e.key === 'Enter') $('q').blur(); };
 $('filters').onclick = e => { const b = e.target.closest('button'); if (b) { bareOnly = b.dataset.f === 'bare'; paintList(); toTop(); } };
 $('list').onclick = e => { const b = e.target.closest('.item'); if (b) showBooking(b.dataset.id); };
-function miniMap(z) {
-  return el('div', { className: 'mini' }, ...Array.from({ length: z.rows }, (_, r) => {
-    const line = el('div');
-    for (let i = 1; i <= z.perRow; i++) {
-      line.append(el('i', { className: z.id + '-' + (r * z.perRow + i) in state.taken ? 'sold' : '' }));
-      if (i === z.left) line.append(el('i', { className: 'aisle' }));
-    }
-    return line;
-  }));
-}
 function paintSum() {
   if (same('sum', state)) return;
   const all = state.bookings.flatMap(b => b.seats), total = state.zones.reduce((t, z) => t + count(z), 0);
@@ -910,7 +927,7 @@ function paintSum() {
       return el('button', { className: 'sumz', dataset: { z: z.id }, onclick: () => { go('map'); openZone(z.id); } },
         el('span', { className: 'line' }, el('b', {}, 'โซน ' + z.id), baht(priceOf(mine))),
         el('span', {}, `ขายแล้ว ${mine.length} ว่าง ${count(z) - soldIn(z)}`, el('span', { className: 'go' }, 'ดูผัง', icon('next'))),
-        miniMap(z));
+        el('div', { className: 'mini' }, ...miniMap(z)));
     }));
 }
 const scrolls = {}; // กลับมาแท็บเดิมต้องอยู่ที่เดิม แตะแท็บที่เปิดอยู่ซ้ำคือกลับขึ้นบนสุด
